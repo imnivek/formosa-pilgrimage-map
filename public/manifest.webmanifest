@@ -1,0 +1,17 @@
+{
+  "name": "寶島神明朝聖地圖",
+  "short_name": "寶島朝聖",
+  "description": "走進 3D 廟宇，線上參拜、念佛、點燈、集氣解鎖全臺宮廟的遊戲化朝聖平台。",
+  "lang": "zh-Hant-TW",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#fff8ea",
+  "theme_color": "#b3261e",
+  "icons": [
+    { "src": "icons/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" },
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png" }
+  ]
+}
