@@ -83,7 +83,20 @@ public/
 
 ## 部署到 GitHub Pages（公開測試網址）
 
-`.github/workflows/pages.yml` 會在推送到 `main` 時，自動把 `public/` 部署到 GitHub Pages。
+公開網址：<https://imnivek.github.io/formosa-pilgrimage-map/>
+
+`main` 分支放完整原始碼；`gh-pages` 分支只放 `public/` 的內容，GitHub Pages 從 `gh-pages` 發佈。改完程式並 commit 後，更新公開版：
+
+```bash
+git push origin main
+```
+
+```bash
+npm run deploy
+```
 
 GitHub Pages 只能放靜態檔案、不能跑 `server.js`，所以公開網址上是**單機模式**：看不到其他玩家，集氣與點燈只存在自己的瀏覽器。
 要讓公開版也能多人同場，需另外把 `server.js` 架在可執行 Node.js 的主機，再把 `public/index.html` 裡的 `window.FORMOSA_WS_URL` 填成該主機的 `wss://…/ws`。
+
+測試期間頁面加了 `noindex` 與 `robots.txt`，避免被搜尋引擎收錄；正式上線時移除即可。
+下架：到 repo 的 Settings 把 visibility 改成 Private，或刪除 repo。
