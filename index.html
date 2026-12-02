@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="zh-Hant-TW">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <title>寶島神明朝聖地圖</title>
+  <meta name="description" content="走進 3D 廟宇，線上參拜、念佛、點燈、集氣解鎖全臺宮廟的遊戲化朝聖平台。">
+  <meta name="robots" content="noindex">
+  <meta name="theme-color" content="#b3261e">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="寶島朝聖">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="icons/icon-180.png">
+  <link rel="stylesheet" href="styles.css">
+  <script type="importmap">{ "imports": { "three": "./vendor/three.module.js", "three/addons/": "./vendor/addons/" } }</script>
+</head>
+<body>
+  <canvas id="game"></canvas>
+  <div id="labels"></div>
+
+  <!-- 遊戲中介面 -->
+  <div id="hud" class="hidden">
+    <div class="hud-top">
+      <button id="btn-me" class="chip me" aria-label="朝聖護照">
+        <span class="ava">🙏</span>
+        <span class="col"><b id="hud-name"></b><small>功德 <i id="hud-merit">0</i></small></span>
+      </button>
+      <div class="chip place"><b id="hud-place"></b><small id="hud-people"></small></div>
+      <div class="hud-btns">
+        <button id="btn-emote" title="打招呼">💬</button>
+        <button id="btn-list" title="宮廟列表">📜</button>
+        <button id="btn-map" title="回到地圖">🗺️</button>
+        <button id="btn-sound" title="聲音">🔊</button>
+      </div>
+    </div>
+    <div id="guide" class="guide hidden"><span class="arrow">➤</span><span class="txt"></span><span class="dist"></span></div>
+    <div id="trip" class="trip hidden">
+      <div class="trip-row"><span class="icon"></span><div class="col"><b class="title"></b><small class="meta"></small></div><button class="skip">略過 ▸</button></div>
+      <div class="bar"><i></i></div>
+    </div>
+    <div id="emotes" class="emotes hidden"></div>
+    <div id="joy" class="joy"><div class="knob"></div></div>
+    <div id="card" class="card hidden"></div>
+  </div>
+
+  <!-- 參拜面板 -->
+  <div id="worship" class="worship hidden"></div>
+
+  <!-- 首頁 -->
+  <div id="title" class="screen title">
+    <div class="title-box">
+      <div class="seal">寶島</div>
+      <h1>神明朝聖地圖</h1>
+      <p class="tag">走進廟宇，合十參拜｜念佛・點燈・求籤・集氣解鎖全臺宮廟</p>
+      <button id="btn-start" class="btn primary big">開始朝聖</button>
+      <p class="fine">原型示範版｜進度只存在這台裝置，不需註冊</p>
+    </div>
+  </div>
+
+  <!-- 角色建立 -->
+  <div id="creator" class="screen creator hidden">
+    <div class="creator-panel">
+      <h2>建立你的信眾角色</h2>
+      <label class="field"><span>暱稱</span><input id="cr-name" maxlength="12" placeholder="例如：阿明、小惠" autocomplete="off"></label>
+      <div id="cr-opts"></div>
+      <button id="cr-ok" class="btn primary big">完成，出發！</button>
+    </div>
+  </div>
+
+  <div id="modal" class="modal hidden"></div>
+  <div id="toasts"></div>
+  <div id="fade"></div>
+  <div id="boot">廟門開啟中…</div>
+
+  <!-- 多人連線伺服器：留空 = 連同一台主機的 /ws；純靜態網站可填另外架設的伺服器，例如 wss://example.com/ws -->
+  <script>window.FORMOSA_WS_URL = '';</script>
+  <script type="module" src="src/main.js"></script>
+</body>
+</html>
