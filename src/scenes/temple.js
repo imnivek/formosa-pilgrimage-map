@@ -39,6 +39,11 @@ export class TempleScene {
     sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.05;
     scene.add(sun, sun.target);
     this.altar = new THREE.PointLight(0xffd9a0, 0, 0, 1.6); scene.add(this.altar);
+    // 神像主光：參拜時從斜前上方打下來並帶陰影，神像才有立體感；另一盞從背後勾出輪廓
+    const key = (this.key = new THREE.SpotLight(0xfff1de, 0, 30, 0.48, 0.7, 1.1)); key.castShadow = true; key.shadow.mapSize.set(1024, 1024);
+    key.shadow.bias = -0.0005; key.shadow.normalBias = 0.03; key.shadow.camera.near = 1; key.shadow.camera.far = 30; key.shadow.autoUpdate = false;
+    const rimL = (this.rimL = new THREE.SpotLight(0xffc98a, 0, 16, 0.75, 0.8, 1.1));
+    scene.add(key, key.target, rimL, rimL.target);
     scene.add(def.group);
 
     this.level = def.spawn.level || 0;
@@ -231,17 +236,35 @@ export class TempleScene {
   // ───────── 自動取景 ─────────
   // 參拜／修行的機位不寫死：依序試幾個位置，從鏡頭往「人」和「神像」各打幾條視線，
   // 挑第一個完全沒被柱子、牆、供桌擋住的；都有遮擋就選擋最少的。回傳 { side, back, up }
-  pickView(kind, s) {
-    const P = this.portrait, y = this.H(s.x, s.z, s.level), rot = s.face ?? Math.PI, fx = Math.sin(rot), fz = Math.cos(rot), rx = fz, rz = -fx;
-    const V = (x, yy, z) => new THREE.Vector3(x, yy, z);
+  // 視線檢查：回傳 hit(機位, [[目標點, 目標附近不計的距離], …]) → 被建築擋住的目標數
+  sight() {
     this.scene.updateMatrixWorld(true);
     const mine = new Set(); this.me.group.traverse((o) => mine.add(o));
     const occ = []; this.scene.traverseVisible((o) => { if (o.isMesh && !o.isSkinnedMesh && !mine.has(o) && o.material && !Array.isArray(o.material) && o.material.opacity > 0.5 && o.geometry?.attributes?.position) occ.push(o); });
-    const hit = (cam, targets) => {
+    return (cam, targets) => {
       let n = 0;
       for (const [t, margin] of targets) { const d = _rd.copy(t).sub(cam), len = d.length(); if (len <= margin) continue; _ray.set(cam, d.divideScalar(len)); _ray.far = len - margin; if (_ray.intersectObjects(occ, false).length) n++; }
       return n;
     };
+  }
+  // 三拜完成：鏡頭帶到神像正前方，看祂賜福（背景柔焦）
+  blessShot(s) {
+    if (!s.statue || this.focus || this.mode !== 'worship') return;
+    const box = _box.setFromObject(s.statue); if (box.isEmpty()) return;
+    const V = (x, yy, z) => new THREE.Vector3(x, yy, z), c = box.getCenter(V()), h = box.max.y - box.min.y;
+    const d = V(this.pos.x - c.x, 0, this.pos.z - c.z).normalize(), sd = V(d.z, 0, -d.x), t = c.clone(); t.y -= h * 0.14;   // 看低一點，神像才會落在畫面上半部，不被底部面板蓋住
+    const hit = this.sight(), D = h * 2.05, targets = [[c, h * 0.5], [V(c.x, c.y + h * 0.3, c.z), h * 0.5], [V(c.x, c.y - h * 0.25, c.z), h * 0.5]];
+    const at = (side, k, up) => t.clone().addScaledVector(d, D * k).addScaledVector(sd, D * side).add(V(0, h * up, 0));
+    let p = null; for (const [side, k, up] of [[0.24, 1, 0.16], [-0.24, 1, 0.16], [0, 1, 0.18], [0.2, 0.8, 0.14], [-0.2, 0.8, 0.14], [0, 0.8, 0.14], [0, 0.65, 0.1]]) { const c2 = at(side, k, up); if (!hit(c2, targets)) { p = c2; break; } }
+    if (!p) return;   // 找不到沒被擋住的機位就維持原本的畫面
+    let pp = null; for (const [k, up] of [[1.25, 0.2], [1.05, 0.16], [0.85, 0.12]]) { const c2 = at(0, k, up); if (!hit(c2, targets)) { pp = c2; break; } }
+    const f = { p, pp: pp || p, t, tp: V(t.x, t.y - h * 0.22, t.z), fov: 34, range: h * 0.55 };   // 直式畫面的面板比較高，再看低一點
+    this.focus = f; this.after(3.0, () => { if (this.focus === f) this.focus = null; });
+  }
+  pickView(kind, s) {
+    const P = this.portrait, y = this.H(s.x, s.z, s.level), rot = s.face ?? Math.PI, fx = Math.sin(rot), fz = Math.cos(rot), rx = fz, rz = -fx;
+    const V = (x, yy, z) => new THREE.Vector3(x, yy, z);
+    const hit = this.sight();
     let cands, camOf, targets;
     if (kind === 'worship') {
       const back0 = (s.back ?? 4.8) + (P ? 1.3 : 0), up0 = (s.up ?? 2.8) + (P ? 0.4 : 0);
@@ -285,7 +308,7 @@ export class TempleScene {
     act.openWorship(g, s, {
       bow: (n) => new Promise((res) => {
         m.bow(res); say('bow');
-        if (n === 3) { g.sound.bell(); g.profile.stats.pray++; g.addMerit(10, false); this.complete(s.id); this.after(0.6, () => s.statue?.userData.deity?.bless()); } else g.sound.muyu();
+        if (n === 3) { g.sound.bell(); g.profile.stats.pray++; g.addMerit(10, false); this.complete(s.id); this.after(0.6, () => { s.statue?.userData.deity?.bless(); this.blessShot(s); }); } else g.sound.muyu();
       }),
       kneel: (on) => new Promise((res) => m.kneel(on, res)),
       bwei: () => { say('throw'); return perform.throwBwei(this); },
@@ -432,7 +455,7 @@ export class TempleScene {
     // 鏡頭
     const P = this.portrait, cam = this.camera, fx = Math.sin(this.rot), fz = Math.cos(this.rot);
     let tp, tl, fov, bendT = 0, speed = 2.6, pivot = _f.set(pos.x, y + 1.0, pos.z);
-    if (this.focus) { const f = this.focus; tp = _a.copy(P && f.pp ? f.pp : f.p); tl = _b.copy(f.t); fov = f.fov || 42; if (P) { fov += 14; if (!f.pp) tp.y += 0.7; } speed = 3.4; }
+    if (this.focus) { const f = this.focus; tp = _a.copy(P && f.pp ? f.pp : f.p); tl = _b.copy(P && f.tp ? f.tp : f.t); fov = f.fov || 42; if (P) { fov += 14; if (!f.pp) tp.y += 0.7; } speed = 3.4; }
     else if (worship) {
       // 取景：信眾（背影）在畫面中下方、神像在上方，兩者的仰俯角取中間再往下壓一點，避開底部面板
       const s = this.wst, wv = this.wview || { side: 0.9, back: 1, up: 0 }, back = ((s.back ?? 4.8) + (P ? 1.3 : 0)) * wv.back, up = (s.up ?? 2.8) + (P ? 0.4 : 0) + wv.up;
@@ -464,9 +487,27 @@ export class TempleScene {
     if (Math.abs(cam.fov - fov) > 0.05) { cam.fov += (fov - cam.fov) * Math.min(1, dt * 3); cam.updateProjectionMatrix(); }
     bend.value += (bendT - bend.value) * Math.min(1, dt * 3);
     this.sun.position.set(pos.x + 28, y + 52, pos.z + 30); this.sun.target.position.set(pos.x, y, pos.z);
+    // 參拜、修行時鏡頭很近，把陽光的陰影範圍縮到身邊，影子邊緣才不會一格一格的
+    const half = worship || practice ? 16 : 40;
+    if (this.sunHalf !== half) { this.sunHalf = half; const sc = this.sun.shadow.camera; sc.left = sc.bottom = -half; sc.right = sc.top = half; sc.updateProjectionMatrix(); }
     // 神龕燈
     if (worship && this.wst.look) { const l = this.wst.look; this.altar.position.set(l[0] - fx * 3.2, l[1] + 1.0, l[2] - fz * 3.2); }
-    this.altar.intensity += ((worship && this.wst.statue ? 30 : 0) - this.altar.intensity) * Math.min(1, dt * 3);
+    const lit = worship && !!this.wst.statue && !!this.wst.look, kl = Math.min(1, dt * 3);
+    this.altar.intensity += ((lit ? 4 : 0) - this.altar.intensity) * kl;
+    if (lit) {
+      const l = this.wst.look, rx = fz, rz = -fx, sgn = (this.wview?.side ?? 0.9) >= 0 ? -1 : 1;   // 主光打在鏡頭的另一側，臉上才有明暗
+      this.key.position.set(l[0] - fx * 5.2 + rx * 3.0 * sgn, l[1] + 2.3, l[2] - fz * 5.2 + rz * 3.0 * sgn); this.key.target.position.set(l[0], l[1] - 0.5, l[2]);
+      this.rimL.position.set(l[0] + fx * 1.0 - rx * 1.6 * sgn, l[1] + 3.0, l[2] + fz * 1.0 - rz * 1.6 * sgn); this.rimL.target.position.set(l[0], l[1], l[2]);
+    }
+    this.key.intensity += ((lit ? 11 : 0) - this.key.intensity) * kl; this.rimL.intensity += ((lit ? 8 : 0) - this.rimL.intensity) * kl;
+    this.key.shadow.autoUpdate = this.key.intensity > 0.5; if (this.key.shadow.autoUpdate) this.key.shadow.needsUpdate = true;
+    // 景深：特寫鏡頭只留主體清楚；參拜、修行時信眾到神像之間都清楚，更遠的背景柔焦
+    const L = (this.lens ||= { focus: 8, range: 3, amount: 0 });
+    if (this.focus) { L.focus = cam.position.distanceTo(this.focus.t); L.range = this.focus.range ?? 0.7; L.amount = 1; }
+    else if (worship && this.wst.look) { const dn = cam.position.distanceTo(_e.set(pos.x, y + 1, pos.z)), df = cam.position.distanceTo(_g.set(...this.wst.look)); L.focus = (dn + df) / 2; L.range = Math.abs(df - dn) / 2 + 1.6; L.amount = 0.85; }
+    else if (practice) { L.focus = cam.position.distanceTo(_e.set(pos.x, y + 1, pos.z)) + 0.8; L.range = 2.8; L.amount = 0.7; }
+    else L.amount = 0;
+    this.me.xrayOn?.(!practice);
 
     // 導引
     const n = this.nextStation();
@@ -478,7 +519,7 @@ export class TempleScene {
 }
 const _a = new THREE.Vector3(), _b = new THREE.Vector3(), _c = new THREE.Vector3(), _d = new THREE.Vector3();
 const _e = new THREE.Vector3(), _f = new THREE.Vector3(), _g = new THREE.Vector3(), _h = new THREE.Vector3(), _ax = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0);
-const _q = new THREE.Quaternion(), _q2 = new THREE.Quaternion(), _ray = new THREE.Raycaster(), _rd = new THREE.Vector3();
+const _q = new THREE.Quaternion(), _q2 = new THREE.Quaternion(), _ray = new THREE.Raycaster(), _rd = new THREE.Vector3(), _box = new THREE.Box3();
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 // 線段 a→b 是否穿過一棟建築的體積（foot＝[x0,x1,z0,z1]，高度 0～top）
 function segBox(a, b, ft, top) {

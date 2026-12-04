@@ -3,8 +3,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
-import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
-import { patch } from './gfx.js';
+import { patch, bend } from './gfx.js';
 import { LOOKS, DEFAULT_LOOK } from './data.js';
 
 const BASE = 'models/';
@@ -14,20 +13,58 @@ export let manifest = {};
 let env = null;
 
 // 攝影棚環境光：讓金屬與釉面有反射（只影響 PBR 材質，原本的建築材質不受影響）
+// 自己搭一個棚：暖灰牆面＋幾面大柔光箱，公仔表面才會出現乾淨的長條高光（神像大多面向 +z）
+function studio() {
+  const s = new THREE.Scene(), box = new THREE.BoxGeometry(1, 1, 1);
+  const wall = (color, k, sx, sy, sz, x, y, z) => { const m = new THREE.Mesh(box, new THREE.MeshBasicMaterial({ color, side: THREE.DoubleSide })); m.material.color.multiplyScalar(k); m.scale.set(sx, sy, sz); m.position.set(x, y, z); s.add(m); return m; };
+  wall(0xb9b0a6, 0.55, 40, 0.1, 40, 0, 12, 0);     // 天花
+  wall(0xa8876a, 0.42, 40, 0.1, 40, 0, -8, 0);     // 地面（偏暖，下巴與衣襬會帶一點暖色反光）
+  wall(0x9c948c, 0.5, 40, 20, 0.1, 0, 2, -20); wall(0xa39b93, 0.5, 40, 20, 0.1, 0, 2, 20);
+  wall(0x9c948c, 0.5, 0.1, 20, 40, -20, 2, 0); wall(0x9c948c, 0.5, 0.1, 20, 40, 20, 2, 0);
+  wall(0xfff6ea, 9, 15, 9, 0.1, -9, 8.5, 16).lookAt(0, 0, 0);     // 主光：左前上方的大柔光箱
+  wall(0xeaf2ff, 3.2, 8, 12, 0.1, 15, 4, 9).lookAt(0, 0, 0);       // 補光：右前方，偏冷
+  wall(0xffe2b8, 7, 4, 13, 0.1, 13, 6, -14).lookAt(0, 0, 0);       // 輪廓光：右後方的暖色長條
+  wall(0xffe9cf, 6, 4, 13, 0.1, -14, 6, -13).lookAt(0, 0, 0);      // 輪廓光：左後方
+  wall(0xffffff, 6, 12, 0.1, 6, 0, 11.5, 2);                       // 頂光
+  return s;
+}
 export function initEnv(renderer) {
-  const pm = new THREE.PMREMGenerator(renderer);
-  env = pm.fromScene(new RoomEnvironment(), 0.04).texture; pm.dispose();
+  const pm = new THREE.PMREMGenerator(renderer), sc = studio();
+  env = pm.fromScene(sc, 0.03).texture; pm.dispose();
+  sc.traverse((o) => { if (o.isMesh) o.material.dispose(); });
   return env;
 }
-export function applyEnv(scene, intensity = 0.4) { scene.environment = env; scene.environmentIntensity = intensity; }
+export function applyEnv(scene, intensity = 0.5) { scene.environment = env; scene.environmentIntensity = intensity; }
+
+// 神民的材質：搪膠公仔的釉面清漆層＋邊緣透光（外緣帶一圈柔亮，像光從側面透進來），並套用滾筒世界彎曲
+const rim = { value: 0.3 };
+export function glaze(m) {
+  m.onBeforeCompile = (sh) => {
+    sh.uniforms.uBend = bend; sh.uniforms.uRim = rim;
+    sh.vertexShader = 'uniform float uBend;\n' + sh.vertexShader.replace('#include <project_vertex>',
+      '#include <project_vertex>\n mvPosition.y -= uBend * mvPosition.z * mvPosition.z;\n gl_Position = projectionMatrix * mvPosition;');
+    sh.fragmentShader = 'uniform float uRim;\n' + sh.fragmentShader.replace('#include <emissivemap_fragment>',
+      '#include <emissivemap_fragment>\n { float rimK = 1.0 - saturate( dot( normal, normalize( vViewPosition ) ) ); rimK = rimK * rimK * rimK;\n'
+      + '   totalEmissiveRadiance += mix( diffuseColor.rgb, vec3( 1.0, 0.94, 0.86 ), 0.3 ) * rimK * uRim * ( 1.0 - 0.7 * metalnessFactor ); }');
+  };
+  return m;
+}
+function toGlaze(src) {
+  const m = new THREE.MeshPhysicalMaterial();
+  THREE.MeshStandardMaterial.prototype.copy.call(m, src);
+  m.clearcoat = 0.75; m.clearcoatRoughness = 0.14;
+  return glaze(m);
+}
 
 function prep(gltf) {
+  const made = new Map();
   gltf.scene.traverse((o) => {
     if (!o.isMesh) return;
     o.castShadow = true; o.receiveShadow = false; o.userData.keep = true; o.frustumCulled = !o.isSkinnedMesh;
     const m = o.material;
     for (const t of [m.map, m.roughnessMap, m.metalnessMap]) if (t) { t.magFilter = t.minFilter = THREE.NearestFilter; t.generateMipmaps = false; t.needsUpdate = true; }
-    patch(m);
+    if (!made.has(m)) made.set(m, toGlaze(m));
+    o.material = made.get(m);
   });
   // 背光由程式持續慢轉，不放在動作片段裡（避免切換動作時跳一下）
   for (const c of gltf.animations) c.tracks = c.tracks.filter((t) => !t.name.startsWith('halo.'));
@@ -71,7 +108,7 @@ function pilgrimMaterial(look) {
   paint('hair', hair); paint('brow', hair.clone().multiplyScalar(0.85)); paint('top', top); paint('top2', top.clone().multiplyScalar(0.8));
   const tex = new THREE.CanvasTexture(cv);
   tex.flipY = false; tex.colorSpace = THREE.SRGBColorSpace; tex.magFilter = tex.minFilter = THREE.NearestFilter; tex.generateMipmaps = false;
-  const m = patch(base.clone()); m.map = tex;
+  const m = glaze(base.clone()); m.map = tex;
   matCache.set(key, m); return m;
 }
 
@@ -137,6 +174,7 @@ export function makePilgrim(lookIn = {}) {
   });
   const an = animator(root, src.animations);
   let stance = 'stand';   // stand｜kneel｜sit
+  const ghosts = [];
   const bones = { L: root.getObjectByName('hand_L'), R: root.getObjectByName('hand_R'), head: root.getObjectByName('head') };
   const api = {
     group, look, bones,
@@ -164,17 +202,19 @@ export function makePilgrim(lookIn = {}) {
     hold(side, obj, x = 0, y = -0.08, z = 0.05) { obj.parent?.remove(obj); obj.position.set(x, y, z); obj.rotation.set(0, 0, 0); bones[side].add(obj); return obj; },
     handPos(side, out = new THREE.Vector3()) { return bones[side].getWorldPosition(out); },
     // 透視輪廓：角色被柱子、牆、供桌擋住時，仍看得到一個淡淡的剪影（只給玩家自己用）
+    // 坐在蒲團上時腿本來就陷在墊子裡，輪廓會透出來變成一塊白影，所以修行時關掉
+    xrayOn(on) { if (ghosts.length && ghosts[0].visible !== on) for (const g of ghosts) g.visible = on; },
     xray() {
       xrayMat ||= patch(new THREE.MeshBasicMaterial({ color: 0xfff3d6, transparent: true, opacity: 0.55, depthFunc: THREE.GreaterDepth, depthWrite: false,
         stencilWrite: true, stencilRef: 1, stencilFunc: THREE.NotEqualStencilFunc, stencilZPass: THREE.ReplaceStencilOp }));
       // 自己的身體改到場景之後才畫，並在「真的畫出來」的像素記上模板 1；輪廓只畫在沒記到的地方，就不會疊在自己身上
-      const own = patch(m.clone()); own.transparent = true; own.stencilWrite = true; own.stencilRef = 1; own.stencilFunc = THREE.AlwaysStencilFunc; own.stencilZPass = THREE.ReplaceStencilOp;
+      const own = glaze(m.clone()); own.transparent = true; own.stencilWrite = true; own.stencilRef = 1; own.stencilFunc = THREE.AlwaysStencilFunc; own.stencilZPass = THREE.ReplaceStencilOp;
       const list = []; root.traverse((o) => { if (o.isMesh && !o.userData.xr) { o.material = own; o.renderOrder = 50; if (o.visible) list.push(o); } });
       for (const o of list) {
         const g = o.isSkinnedMesh ? new THREE.SkinnedMesh(o.geometry, xrayMat) : new THREE.Mesh(o.geometry, xrayMat);
         if (o.isSkinnedMesh) g.bind(o.skeleton, o.bindMatrix);
         g.position.copy(o.position); g.quaternion.copy(o.quaternion); g.scale.copy(o.scale);
-        g.frustumCulled = false; g.renderOrder = 60; g.userData.xr = g.userData.keep = true; o.parent.add(g);
+        g.frustumCulled = false; g.renderOrder = 60; g.userData.xr = g.userData.keep = true; o.parent.add(g); ghosts.push(g);
       }
       return api;
     },
@@ -191,7 +231,7 @@ export function makeDeity(kind, scale = 1) {
   group.userData.deity = h;
   load(has(kind) || manifest[kind] ? kind : 'wangye').then((src) => {
     const root = SkeletonUtils.clone(src.scene);
-    root.traverse((o) => { if (o.isMesh) { o.frustumCulled = false; o.castShadow = true; o.userData.keep = true; } });
+    root.traverse((o) => { if (o.isMesh) { o.frustumCulled = false; o.castShadow = o.receiveShadow = true; o.userData.keep = true; } });
     group.add(root); h.an = animator(root, src.animations); h.an.base('idle', 'idle', 0); h.halo = root.getObjectByName('halo');
     live.add(h);
   });

@@ -1,5 +1,5 @@
 // 離線外殼：網路優先，失敗時改用快取（讓加到主畫面的 App 在收訊不佳時仍能開啟）
-const CACHE = 'formosa-pilgrim-v3';
+const CACHE = 'formosa-pilgrim-v4';
 self.addEventListener('install', () => self.skipWaiting());
 self.addEventListener('activate', (e) => e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k !== CACHE).map((k) => caches.delete(k)))).then(() => self.clients.claim())));
 self.addEventListener('fetch', (e) => {
