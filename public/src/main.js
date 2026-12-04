@@ -10,18 +10,21 @@ import { templeById } from './data.js';
 import * as act from './activities.js';
 import * as models from './models.js';
 import { openJournal, checkReminder } from './practice.js';
+import { createFx } from './fx.js';
 
 const canvas = document.getElementById('game');
 const mobile = matchMedia('(pointer: coarse)').matches || Math.min(innerWidth, innerHeight) < 560;
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, stencil: true, powerPreference: 'high-performance' });
 renderer.setPixelRatio(Math.min(devicePixelRatio || 1, mobile ? 1.75 : 2));
 renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.toneMapping = THREE.NeutralToneMapping;   // 高光柔和收尾，不會整片過曝
+const fx = createFx(renderer, { mobile });
 models.initEnv(renderer);
 await models.preload(['pilgrim', 'props', 'luohan']);   // 角色與道具模型先載入，場景才能同步建立
 
 const fade = document.getElementById('fade');
 const game = {
-  canvas, renderer, mobile, profile: loadProfile(), scene: null, entered: false, labelsHidden: false, temples: new Map(),
+  canvas, renderer, fx, mobile, profile: loadProfile(), scene: null, entered: false, labelsHidden: false, temples: new Map(),
   save() { saveProfile(this.profile); },
   addMerit(n, toast = true) { this.profile.merit += n; this.save(); this.ui.refreshMe(); if (toast) this.ui.toast(`功德 +${n}`); },
   setScene(s) { if (this.scene && this.entered) this.scene.exit(); this.scene = s; this.entered = true; resize(); s.enter(); },
@@ -73,7 +76,7 @@ window.__game = game; // 方便除錯
 const creator = (() => {
   const scene = new THREE.Scene(); scene.background = new THREE.Color(0xfbe9c8);
   const camera = new THREE.PerspectiveCamera(36, 1, 0.1, 100);
-  models.applyEnv(scene, 0.4);
+  models.applyEnv(scene, 0.55);
   scene.add(new THREE.HemisphereLight(0xffffff, 0xd9b58a, 1.8)); const sun = new THREE.DirectionalLight(0xfff3dd, 1.6); sun.position.set(3, 6, 5); sun.castShadow = true; scene.add(sun);
   const ped = new THREE.Group(); add(ped, cyl(1.5, 1.7, 0.3, mat(0xb5302a), 0, -0.15, 0, 32), cyl(1.3, 1.3, 0.04, mat(0xf0c040, { emissive: 0x5a3d00 }), 0, 0.01, 0, 32)); ped.children.forEach((m) => { m.receiveShadow = true; }); scene.add(ped);
   const floor = new THREE.Mesh(new THREE.CircleGeometry(30, 40), mat(0xf6d9a8)); floor.rotation.x = -Math.PI / 2; floor.position.y = -0.3; scene.add(floor);
@@ -105,7 +108,7 @@ game.net.on('state', () => { game.profile.supported = [...new Set([...game.profi
 let W = 0, H = 0;
 function resize() {
   if (!innerWidth || !innerHeight) return; // 視窗隱藏時尺寸為 0，略過
-  W = innerWidth; H = innerHeight; renderer.setSize(W, H, false);
+  W = innerWidth; H = innerHeight; renderer.setSize(W, H, false); fx.setSize(W, H);
   game.scene?.resize?.(W, H);
 }
 addEventListener('resize', resize); addEventListener('orientationchange', () => setTimeout(resize, 200));
@@ -123,7 +126,7 @@ const clock = new THREE.Clock(), labelsRoot = document.getElementById('labels');
 function frame() {
   requestAnimationFrame(frame);
   const dt = Math.min(0.05, clock.getDelta()), s = game.scene; if (!s) return;
-  s.update(dt); models.tickDeities(dt, s.scene); renderer.render(s.scene, s.camera);
+  s.update(dt); models.tickDeities(dt, s.scene); fx.render(s.scene, s.camera, s.lens);
   labelsRoot.style.visibility = game.labelsHidden ? 'hidden' : '';
   game.labels.update(s.camera, W, H);
 }
