@@ -234,7 +234,7 @@ export function buildLongshan() {
     altar(19.3 * s, HZ, 1.5, 3.4, 0, 1.2); B(...(s > 0 ? [18.4, 20.3, HZ - 1.9, HZ + 1.9] : [-20.3, -18.4, HZ - 1.9, HZ + 1.9]));
     deity(s > 0 ? 'huatuo' : 'yuelao', s > 0 ? 'huatuo' : 'yuelao', 1.0, 19.3 * s, 1.3, HZ, -s * Math.PI / 2);
     tag(s > 0 ? '華佗仙師' : '月老神君', 18.5 * s, 0.7, HZ, -s * Math.PI / 2, 1.7);
-    sign(cx, HZ, at(plaque(s > 0 ? '華佗廳' : '月老廳', { w: 1.8, h: 0.6 }), 15.45 * s, 3.25, HZ, -s * Math.PI / 2), at(lantern(0.34), 16.4 * s, 3.0, HZ - 1.4), at(lantern(0.34), 16.4 * s, 3.0, HZ + 1.4));
+    sign(cx, HZ, at(plaque(s > 0 ? '華佗廳' : '月老廳', { w: 1.7, h: 0.5 }), 15.45 * s, 3.38, HZ, -s * Math.PI / 2), at(lantern(0.34), 16.4 * s, 3.0, HZ - 1.4), at(lantern(0.34), 16.4 * s, 3.0, HZ + 1.4));
   }
   // 光明燈（東護龍，※假設位置）
   for (const z of [8.4, 3.6]) { const t = lampTower(); t.group.position.set(18.9, 0, z); S.add(t.group); lampTowers.push(t); Ci(18.9, z, 1.2); }
@@ -335,10 +335,10 @@ export function buildLongshan() {
       info: '拜完觀世音菩薩後，轉身朝外向天公（玉皇上帝）行禮。中庭現在只留一座觀音爐，且已全面不點香，雙手合十即可。' },
     rear('mazu', '天上聖母', '後殿中・聖母殿', 0, '聖母殿主祀天上聖母（媽祖）。同殿奉祀水仙尊王、城隍爺、註生娘娘、池頭夫人、福德正神與龍爺。'),
     rear('wenchang', '文昌帝君', '後殿東・文昌殿', 13.6, '「左文右武」以神明的視線為準，所以文昌殿在東側。主祀文昌帝君，同祀大魁星君、紫陽夫子、馬爺。'),
-    { id: 'huatuo', kind: 'deity', title: '華佗仙師', sub: '東廂・華佗廳', x: 13.6, z: HZ, r: 1.6, face: E, look: [19.3, 2.6, HZ], statue: D.huatuo, back: 3.2,
+    { id: 'huatuo', kind: 'deity', title: '華佗仙師', sub: '東廂・華佗廳', x: 13.6, z: HZ, r: 1.6, face: E, look: [19.3, 2.6, HZ], statue: D.huatuo, back: 3.2, up: 1.9,
       info: '華佗為東漢名醫，被尊為醫神。信眾在此祈求身體健康、病痛早癒。', extras: ['bwei'] },
     rear('guangong', '關聖帝君', '後殿西・關帝殿', -13.6, '關帝殿在西側，主祀關聖帝君，同殿奉祀三官大帝、地藏王菩薩。'),
-    { id: 'yuelao', kind: 'deity', title: '月老神君', sub: '西廂・月老廳', x: -13.6, z: HZ, r: 1.6, face: -E, look: [-19.3, 2.6, HZ], statue: D.yuelao, back: 3.2,
+    { id: 'yuelao', kind: 'deity', title: '月老神君', sub: '西廂・月老廳', x: -13.6, z: HZ, r: 1.6, face: -E, look: [-19.3, 2.6, HZ], statue: D.yuelao, back: 3.2, up: 1.9,
       info: '月下老人手持姻緣簿與紅線，掌管世間姻緣。誠心稟告後擲筊請示，得聖筊可求一條紅線。', extras: ['bwei', 'thread'] },
     { id: 'humen', kind: 'auto', title: '虎門', sub: '出口（西）', x: -14.4, z: 34.4, r: 2.0, info: '參拜圓滿後由西側的虎門出廟。' },
     { id: 'lamp', kind: 'lamp', title: '光明燈', sub: '東護龍・點燈祈福', x: 16.6, z: 6, r: 1.7, face: E, info: '點一盞燈，為自己或家人祈求元辰光彩、平安順遂。燈會亮在燈塔上，所有來訪的信眾都看得到。' },
