@@ -38,6 +38,33 @@ export class Input {
     joy.addEventListener('pointerdown', (e) => { id = e.pointerId; joy.setPointerCapture(id); set(e); e.preventDefault(); });
     joy.addEventListener('pointermove', (e) => { if (e.pointerId === id) set(e); });
     joy.addEventListener('pointerup', end); joy.addEventListener('pointercancel', end);
+    // 鏡頭手勢（在畫面空白處）：單指／滑鼠拖曳＝環繞，雙指捏合／滾輪＝遠近，連點兩下＝回正
+    this.view = { dx: 0, dy: 0, zoom: 0, reset: false };
+    const cv = document.getElementById('game'), pts = new Map(); let pinch = 0, lastTap = 0, moved = 0;
+    if (cv) {
+      cv.addEventListener('pointerdown', (e) => {
+        pts.set(e.pointerId, { x: e.clientX, y: e.clientY }); moved = 0; try { cv.setPointerCapture(e.pointerId); } catch { /* 忽略 */ }
+        if (pts.size === 2) { const [a, b] = [...pts.values()]; pinch = Math.hypot(a.x - b.x, a.y - b.y); }
+      });
+      cv.addEventListener('pointermove', (e) => {
+        const p = pts.get(e.pointerId); if (!p) return;
+        const dx = e.clientX - p.x, dy = e.clientY - p.y; p.x = e.clientX; p.y = e.clientY; moved += Math.abs(dx) + Math.abs(dy);
+        if (pts.size === 1) { this.view.dx += dx; this.view.dy += dy; }
+        else if (pts.size === 2) { const [a, b] = [...pts.values()], d = Math.hypot(a.x - b.x, a.y - b.y); if (pinch > 0 && d > 0) this.view.zoom += Math.log(pinch / d); pinch = d; }
+      });
+      const up = (e) => {
+        if (!pts.delete(e.pointerId)) return;
+        if (e.type === 'pointerup' && moved < 8 && pts.size === 0) { const now = performance.now(); if (now - lastTap < 320) { this.view.reset = true; lastTap = 0; } else lastTap = now; }
+      };
+      cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
+      cv.addEventListener('wheel', (e) => { this.view.zoom += Math.sign(e.deltaY) * 0.12; }, { passive: true });
+    }
+  }
+  // 取走這一幀累積的鏡頭手勢（Z／C 鍵旋轉、X 鍵回正）
+  takeView(dt = 0) {
+    const v = this.view, k = this.keys, out = { dx: v.dx, dy: v.dy, zoom: v.zoom, reset: v.reset || k.has('KeyX') };
+    if (k.has('KeyZ')) out.dx += 420 * dt; if (k.has('KeyC')) out.dx -= 420 * dt;
+    v.dx = v.dy = v.zoom = 0; v.reset = false; return out;
   }
   get() {
     if (!this.enabled) return { x: 0, y: 0 };
@@ -82,17 +109,43 @@ export class Sound {
   splash() { this.noise(0.5, { vol: 0.25, freq: 3200 }); }
   chime() { [523, 659, 784, 1046].forEach((f, i) => this.tone(f, 0.6, { vol: 0.13, delay: i * 0.11 })); }
   whoosh() { this.noise(0.6, { vol: 0.18, freq: 600 }); }
-  // 背景：稀疏的五聲音階撥弦
-  startAmbient() {
-    if (this.amb) return;
-    const scale = [392, 440, 523, 587, 659, 784, 880];
-    this.amb = setInterval(() => {
-      if (!this.on || document.hidden || Math.random() < 0.35) return;
-      const f = scale[(Math.random() * scale.length) | 0] / (Math.random() < 0.4 ? 2 : 1);
-      this.tone(f, 1.8, { type: 'triangle', vol: 0.035 }); if (Math.random() < 0.3) this.tone(f * 1.5, 1.4, { type: 'triangle', vol: 0.02, delay: 0.4 });
-    }, 900);
+  // ───────── 情境音樂與環境音 ─────────
+  // 檔案在 public/audio（以 ElevenLabs 生成）。音樂用 <audio> 串流、經 GainNode 控制音量（iOS 不能直接改 audio.volume）；
+  // 環境音解碼成 buffer 無縫循環。setMusic 只記下「想聽什麼」，由 mixTick 慢慢交叉淡入淡出。
+  startMusic() {
+    if (this.mus) return; const c = this.ensure(); if (!c) return;
+    this.mus = {}; this.ambs = {}; this.want ||= { key: null, amb: null };
+    for (const k of Object.keys(MUSIC)) {
+      const el = new Audio(`audio/${k}.mp3`); el.loop = true; el.preload = 'none';
+      const m = { el, g: null, v: 0 };
+      try { m.g = c.createGain(); m.g.gain.value = 0; c.createMediaElementSource(el).connect(m.g).connect(c.destination); } catch { m.g = null; el.volume = 0; }
+      // 在這一次點擊裡先把每一首「解鎖」（行動裝置規定要在使用者手勢內 play 過，之後才能由程式切歌）
+      el.play().then(() => { if (this.want.key !== k) el.pause(); }).catch(() => {});
+      this.mus[k] = m;
+    }
+    setInterval(() => this.mixTick(), 80);
+    document.addEventListener('visibilitychange', () => this.mixTick());
+  }
+  setMusic(key, amb = null) { this.want = { key, amb }; if (amb && this.mus && !this.ambs[amb]) this.loadAmb(amb); }
+  loadAmb(k) {
+    const c = this.ctx, a = this.ambs[k] = { g: c.createGain(), v: 0, src: null }; a.g.gain.value = 0; a.g.connect(c.destination);
+    fetch(`audio/${k}.mp3`).then((r) => r.arrayBuffer()).then((b) => c.decodeAudioData(b)).then((buf) => { a.src = c.createBufferSource(); a.src.buffer = buf; a.src.loop = true; a.src.connect(a.g); a.src.start(); }).catch(() => {});
+  }
+  mixTick() {
+    if (!this.mus) return; const live = this.on && !document.hidden, step = (o, target) => { const r = 0.06 * Math.max(0.4, target, o.v); o.v += Math.max(-r, Math.min(r, target - o.v)); return o.v; };
+    for (const [k, m] of Object.entries(this.mus)) {
+      const target = live && this.want.key === k ? MUSIC[k] : 0, v = step(m, target);
+      if (m.g) m.g.gain.value = v; else m.el.volume = Math.min(1, v);
+      if (target > 0 && m.el.paused) m.el.play().catch(() => {});
+      else if (target === 0 && v < 0.004 && !m.el.paused) m.el.pause();
+    }
+    if (this.want.amb && !this.ambs[this.want.amb]) this.loadAmb(this.want.amb);
+    for (const [k, a] of Object.entries(this.ambs)) a.g.gain.value = step(a, live && this.want.amb === k ? AMB[k] : 0);
   }
 }
+// 各曲的混音音量（依實測響度換算，讓四首聽起來一樣大聲、且低於木魚與引磬）
+const MUSIC = { home: 0.33, temple: 0.5, map: 0.6, practice: 0.45 };
+const AMB = { amb_home: 4.0, amb_temple: 5.0 };
 
 // ───────── 跟著 3D 位置移動的 DOM 標籤 ─────────
 export class Labels {

@@ -123,6 +123,7 @@ function animator(root, clips) {
   };
 }
 
+let xrayMat = null;
 export function makePilgrim(lookIn = {}) {
   const look = { ...DEFAULT_LOOK, ...lookIn }, src = cache.get('pilgrim');
   const root = SkeletonUtils.clone(src.scene), group = new THREE.Group(); group.add(root);
@@ -162,6 +163,21 @@ export function makePilgrim(lookIn = {}) {
     // 把道具掛到手上（座標為手腕的世界軸向偏移）
     hold(side, obj, x = 0, y = -0.08, z = 0.05) { obj.parent?.remove(obj); obj.position.set(x, y, z); obj.rotation.set(0, 0, 0); bones[side].add(obj); return obj; },
     handPos(side, out = new THREE.Vector3()) { return bones[side].getWorldPosition(out); },
+    // 透視輪廓：角色被柱子、牆、供桌擋住時，仍看得到一個淡淡的剪影（只給玩家自己用）
+    xray() {
+      xrayMat ||= patch(new THREE.MeshBasicMaterial({ color: 0xfff3d6, transparent: true, opacity: 0.55, depthFunc: THREE.GreaterDepth, depthWrite: false,
+        stencilWrite: true, stencilRef: 1, stencilFunc: THREE.NotEqualStencilFunc, stencilZPass: THREE.ReplaceStencilOp }));
+      // 自己的身體改到場景之後才畫，並在「真的畫出來」的像素記上模板 1；輪廓只畫在沒記到的地方，就不會疊在自己身上
+      const own = patch(m.clone()); own.transparent = true; own.stencilWrite = true; own.stencilRef = 1; own.stencilFunc = THREE.AlwaysStencilFunc; own.stencilZPass = THREE.ReplaceStencilOp;
+      const list = []; root.traverse((o) => { if (o.isMesh && !o.userData.xr) { o.material = own; o.renderOrder = 50; if (o.visible) list.push(o); } });
+      for (const o of list) {
+        const g = o.isSkinnedMesh ? new THREE.SkinnedMesh(o.geometry, xrayMat) : new THREE.Mesh(o.geometry, xrayMat);
+        if (o.isSkinnedMesh) g.bind(o.skeleton, o.bindMatrix);
+        g.position.copy(o.position); g.quaternion.copy(o.quaternion); g.scale.copy(o.scale);
+        g.frustumCulled = false; g.renderOrder = 60; g.userData.xr = g.userData.keep = true; o.parent.add(g);
+      }
+      return api;
+    },
   };
   an.base('idle', 'idle', 0);
   return api;

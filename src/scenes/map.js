@@ -119,7 +119,7 @@ export class MapScene {
   // ───────── 進出場景 ─────────
   enter() {
     const { game } = this, L = game.labels;
-    bend.value = 0; this.dist = this.fit; this.target.set(-0.4, 0, 1.6); this.camFollow = null;
+    bend.value = 0; this.dist = this.fit; this.target.set(-0.4, 0, 1.6); this.camFollow = null; game.sound.setMusic('map');
     for (const m of this.markers.values()) { m.label = L.add('temple'); m.label.pos.copy(m.p).add(new THREE.Vector3(0, 1.75, 0)); }
     this.hereLabel = L.add('name me', game.profile.name || '我');
     this.placeAvatar(); this.refreshAll();
