@@ -1,0 +1,197 @@
+// 神民模型：載入 Blender 產出的 glTF（public/models），提供可動的信眾、神像與 3D 道具
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
+import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { patch } from './gfx.js';
+import { LOOKS, DEFAULT_LOOK } from './data.js';
+
+const BASE = 'models/';
+const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
+const cache = new Map(), pending = new Map();
+export let manifest = {};
+let env = null;
+
+// 攝影棚環境光：讓金屬與釉面有反射（只影響 PBR 材質，原本的建築材質不受影響）
+export function initEnv(renderer) {
+  const pm = new THREE.PMREMGenerator(renderer);
+  env = pm.fromScene(new RoomEnvironment(), 0.04).texture; pm.dispose();
+  return env;
+}
+export function applyEnv(scene, intensity = 0.4) { scene.environment = env; scene.environmentIntensity = intensity; }
+
+function prep(gltf) {
+  gltf.scene.traverse((o) => {
+    if (!o.isMesh) return;
+    o.castShadow = true; o.receiveShadow = false; o.userData.keep = true; o.frustumCulled = !o.isSkinnedMesh;
+    const m = o.material;
+    for (const t of [m.map, m.roughnessMap, m.metalnessMap]) if (t) { t.magFilter = t.minFilter = THREE.NearestFilter; t.generateMipmaps = false; t.needsUpdate = true; }
+    patch(m);
+  });
+  // 背光由程式持續慢轉，不放在動作片段裡（避免切換動作時跳一下）
+  for (const c of gltf.animations) c.tracks = c.tracks.filter((t) => !t.name.startsWith('halo.'));
+  return gltf;
+}
+export function load(name) {
+  if (cache.has(name)) return Promise.resolve(cache.get(name));
+  if (!pending.has(name)) pending.set(name, loader.loadAsync(`${BASE}${name}.glb`).then((g) => { cache.set(name, prep(g)); return cache.get(name); }));
+  return pending.get(name);
+}
+export async function preload(names) {
+  if (!Object.keys(manifest).length) manifest = await fetch(`${BASE}manifest.json`).then((r) => r.json()).catch(() => ({}));
+  await Promise.all(names.map(load));
+}
+export const has = (name) => cache.has(name);
+
+// ───────── 道具 ─────────
+export function prop(name, scale = 1) {
+  const src = cache.get('props')?.scene.getObjectByName(name);
+  const g = new THREE.Group();
+  if (src) { const m = src.clone(); m.position.set(0, 0, 0); m.userData.keep = true; g.add(m); }
+  g.scale.setScalar(scale);
+  return g;
+}
+
+// ───────── 信眾：色票貼圖換色 ─────────
+const hexN = (s) => new THREE.Color(s);
+const pick = (arr, i) => arr[((i | 0) % arr.length + arr.length) % arr.length];
+const matCache = new Map();
+function pilgrimMaterial(look) {
+  const key = [look.skin, look.hairColor, look.top].join(',');
+  if (matCache.has(key)) return matCache.get(key);
+  const src = cache.get('pilgrim'), pal = manifest.pilgrim?.palette || {};
+  let base = null; src.scene.traverse((o) => { if (o.isMesh && !base) base = o.material; });
+  const img = base.map.image, n = img.width, px = n / 8;
+  const cv = document.createElement('canvas'); cv.width = cv.height = n;
+  const g = cv.getContext('2d'); g.drawImage(img, 0, 0);
+  const paint = (slot, color) => { const i = pal[slot]; if (i == null) return; g.fillStyle = '#' + color.getHexString(); g.fillRect((i % 8) * px, Math.floor(i / 8) * px, px, px); };
+  const skin = hexN(pick(LOOKS.skin, look.skin)), hair = hexN(pick(LOOKS.hairColor, look.hairColor)), top = hexN(pick(LOOKS.top, look.top));
+  paint('skin', skin); paint('skin2', skin.clone().lerp(hexN('#e8785a'), 0.3)); paint('blush', skin.clone().lerp(hexN('#ff6f7d'), 0.55));
+  paint('hair', hair); paint('brow', hair.clone().multiplyScalar(0.85)); paint('top', top); paint('top2', top.clone().multiplyScalar(0.8));
+  const tex = new THREE.CanvasTexture(cv);
+  tex.flipY = false; tex.colorSpace = THREE.SRGBColorSpace; tex.magFilter = tex.minFilter = THREE.NearestFilter; tex.generateMipmaps = false;
+  const m = patch(base.clone()); m.map = tex;
+  matCache.set(key, m); return m;
+}
+
+// 動作狀態機：上半身、下半身各一層。整身動作＝兩層同時播同一段；
+// 跪著或坐著時下半身維持姿勢，上半身可以另外合十、敲木魚、擲筊。
+const LOWER = /^(root|hips|leg_|shin_)/;
+const subCache = new Map();
+function sub(clip, part) {
+  const key = clip.uuid + part;
+  if (!subCache.has(key)) subCache.set(key, new THREE.AnimationClip(`${clip.name}@${part}`, clip.duration, clip.tracks.filter((t) => LOWER.test(t.name) === (part === 'lower'))));
+  return subCache.get(key);
+}
+function animator(root, clips) {
+  const mixer = new THREE.AnimationMixer(root), byName = {};
+  for (const c of clips) byName[c.name] = c;
+  const layer = (part) => {
+    const L = { cur: null, shot: null, hold: false, done: null };
+    L.fade = (name, t = 0.18, loop = true, speed = 1, repeat = 1) => {
+      const clip = byName[name]; if (!clip) return null;
+      const a = mixer.clipAction(sub(clip, part));
+      if (L.cur === a && loop) return a;
+      a.reset(); a.setLoop(loop || repeat > 1 ? THREE.LoopRepeat : THREE.LoopOnce, loop ? Infinity : repeat); a.clampWhenFinished = !loop; a.timeScale = speed; a.setEffectiveWeight(1);
+      if (L.cur && L.cur !== a) a.crossFadeFrom(L.cur, t, false);
+      a.play(); L.cur = a; return a;
+    };
+    return L;
+  };
+  const up = layer('upper'), lo = layer('lower');
+  mixer.addEventListener('finished', (e) => {
+    for (const L of [up, lo]) if (e.action === L.shot) { const cb = L.done; L.done = null; if (!L.hold) L.shot = null; cb?.(); }
+  });
+  return {
+    mixer, has: (n) => !!byName[n],
+    // 設定底層循環動作（沒有單次動作在播時才生效）
+    base(upper, lower = upper, t) { if (!up.shot) up.fade(upper, t); if (!lo.shot) lo.fade(lower, t); },
+    // 播單次動作。o.layer：'both'（預設）或 'upper'；o.hold 停在最後一格直到 release()；o.repeat 重複次數
+    play(name, o = {}) {
+      const ls = o.layer === 'upper' ? [up] : [up, lo]; let fired = false;
+      ls.forEach((L, i) => {
+        const a = L.fade(name, o.fade ?? 0.14, false, o.speed ?? 1, o.repeat ?? 1);
+        if (!a) { if (!fired) { fired = true; o.then?.(); } return; }
+        const prev = L.done; L.done = null; prev?.();   // 前一個動作被打斷：仍然回報完成，避免流程卡住
+        L.shot = a; L.hold = !!o.hold; L.done = i === 0 ? (o.then || null) : null;
+      });
+    },
+    release() { for (const L of [up, lo]) { const cb = L.done; L.shot = L.done = null; L.hold = false; cb?.(); } },
+    get busy() { return !!up.shot; },
+    update(dt) { mixer.update(dt); },
+  };
+}
+
+export function makePilgrim(lookIn = {}) {
+  const look = { ...DEFAULT_LOOK, ...lookIn }, src = cache.get('pilgrim');
+  const root = SkeletonUtils.clone(src.scene), group = new THREE.Group(); group.add(root);
+  const m = pilgrimMaterial(look), hair = ((look.hair | 0) % 5 + 5) % 5, hat = ((look.hat | 0) % 3 + 3) % 3;
+  root.traverse((o) => {
+    if (!o.isMesh) return;
+    o.material = m; o.frustumCulled = false; o.castShadow = true; o.userData.keep = true;
+    const nm = o.name;
+    if (nm.startsWith('hair_')) o.visible = nm === `hair_${hair}`;
+    if (nm.startsWith('hat_')) o.visible = nm === `hat_${hat}`;
+  });
+  const an = animator(root, src.animations);
+  let stance = 'stand';   // stand｜kneel｜sit
+  const bones = { L: root.getObjectByName('hand_L'), R: root.getObjectByName('hand_R'), head: root.getObjectByName('head') };
+  const api = {
+    group, look, bones,
+    update(dt, moving, praying) {
+      if (stance === 'stand') { const b = moving ? 'walk' : praying ? 'pray' : 'idle'; an.base(b, b); }
+      else an.base(stance === 'sit' && !praying ? 'sit' : stance === 'sit' ? 'pray' : 'kneel', stance);
+      an.update(dt);
+    },
+    // 禮拜：站著是合十鞠躬，跪著是叩首
+    bow(then) { an.play(stance === 'kneel' ? 'kowtow' : 'bow', { then }); },
+    // 播放動作；跪／坐時預設只動上半身
+    play(name, o = {}) { an.play(name, { layer: stance === 'stand' ? 'both' : 'upper', ...o }); },
+    release() { an.release(); },
+    get busy() { return an.busy; },
+    kneel(on, then) {
+      if (on && stance !== 'kneel') { an.release(); an.play('kneel_in', { then: () => { stance = 'kneel'; then?.(); } }); }
+      else if (!on && stance === 'kneel') { stance = 'stand'; an.release(); an.play('kneel_out', { then }); } else then?.();
+    },
+    sit(on) { stance = on ? 'sit' : 'stand'; an.release(); },
+    // 直接設定姿勢（同步其他信眾時用，不播過場）
+    setStance(s) { if (stance !== s) { stance = s; an.release(); } },
+    wake(then) { stance = 'stand'; an.play('wake', { fade: 0, then }); },
+    get stance() { return stance; },
+    // 把道具掛到手上（座標為手腕的世界軸向偏移）
+    hold(side, obj, x = 0, y = -0.08, z = 0.05) { obj.parent?.remove(obj); obj.position.set(x, y, z); obj.rotation.set(0, 0, 0); bones[side].add(obj); return obj; },
+    handPos(side, out = new THREE.Vector3()) { return bones[side].getWorldPosition(out); },
+  };
+  an.base('idle', 'idle', 0);
+  return api;
+}
+
+// ───────── 神像 ─────────
+const live = new Set();
+export function makeDeity(kind, scale = 1) {
+  const group = new THREE.Group(); group.scale.setScalar(scale);
+  const h = { group, an: null, halo: null, t: Math.random() * 10, bless() { this.an?.play('bless'); } };
+  group.userData.deity = h;
+  load(has(kind) || manifest[kind] ? kind : 'wangye').then((src) => {
+    const root = SkeletonUtils.clone(src.scene);
+    root.traverse((o) => { if (o.isMesh) { o.frustumCulled = false; o.castShadow = true; o.userData.keep = true; } });
+    group.add(root); h.an = animator(root, src.animations); h.an.base('idle', 'idle', 0); h.halo = root.getObjectByName('halo');
+    live.add(h);
+  });
+  return h;
+}
+// 每幀更新目前場景中的神像（呼吸、背光慢轉）
+export function tickDeities(dt, scene) {
+  for (const h of live) {
+    let p = h.group; while (p.parent) p = p.parent;
+    if (p !== scene) continue;
+    h.t += dt; h.an.base('idle', 'idle'); h.an.update(dt);
+    if (h.halo) h.halo.rotation.z = h.t * 0.35;
+  }
+}
+export function staticModel(name, scale = 1) {
+  const g = new THREE.Group(); g.scale.setScalar(scale);
+  load(name).then((src) => { const c = src.scene.clone(); c.traverse((o) => { if (o.isMesh) o.userData.keep = true; }); g.add(c); });
+  return g;
+}

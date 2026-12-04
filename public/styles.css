@@ -185,3 +185,25 @@ button.item:active { transform: scale(.985); }
   .card .body { display: none; } .w-bot .info { display: none; } .creator-panel { max-height: 92vh; width: 360px; }
   .creator { align-items: center; justify-content: flex-end; }
 }
+
+/* ── 參拜／修行面板：動作演出中 ── */
+.worship.busy .btn { opacity: .5; pointer-events: none; } .worship.busy .info, .worship.busy .chips { display: none; }
+.w-bot .said b { font: 700 18px var(--serif); color: #fff; }
+/* ── 念佛功課 ── */
+.practice .w-top h2 { font-size: clamp(22px, 5.4vw, 32px); }
+.p-bar { height: 6px; max-width: 320px; margin: 8px auto 0; border-radius: 99px; background: rgba(255, 255, 255, .28); overflow: hidden; } .p-bar i { display: block; height: 100%; width: 0; background: var(--gold-l); transition: width .2s; }
+.p-tabs { justify-content: center; margin-bottom: 8px; }
+.p-main { display: flex; flex-direction: column; align-items: center; gap: 8px; min-height: 120px; justify-content: center; }
+.p-knock { width: 104px; height: 104px; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #d9a05a, #8a4a22); color: #fff; box-shadow: 0 6px 0 #5a2f14, 0 10px 18px rgba(0, 0, 0, .35); display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1.1; transition: transform .06s; touch-action: manipulation; }
+.p-knock b { font: 700 30px var(--serif); } .p-knock small { font-size: 12px; opacity: .85; } .p-knock.hit, .p-knock:active { transform: translateY(5px); box-shadow: 0 1px 0 #5a2f14; }
+.p-hint { margin: 0; font-size: 12px; opacity: .85; text-align: center; }
+.p-row { display: flex; gap: 8px; align-items: center; justify-content: center; width: 100%; } .p-row b { min-width: 7.5em; text-align: center; }
+.p-row .btn { flex: 0 0 auto; } .p-row .inp { flex: 1; }
+.p-clock { font: 700 44px var(--serif); letter-spacing: .06em; }
+.practice .sutra { min-height: 6.5em; color: rgba(255, 255, 255, .6); } .practice .sutra .cur { color: #fff; font-size: 1.3em; }
+.p-ta { resize: vertical; line-height: 1.7; font-family: var(--serif); }
+.p-day { padding: 10px 12px; border-radius: 14px; background: var(--paper); } .p-dh { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 4px; } .p-dh small { color: var(--ink-l); }
+.p-rec { display: flex; align-items: center; gap: 8px; padding: 3px 0; font-size: 14px; } .p-rec span { flex: 1; min-width: 0; } .p-rec small { color: var(--ink-l); font-size: 12px; }
+.p-num { flex: 0 0 96px !important; width: 96px !important; padding: 6px 8px; text-align: right; } .p-del { width: 30px; height: 30px; border-radius: 50%; background: #fff; color: var(--red); font-size: 13px; }
+select.inp { appearance: auto; }
+@media (max-height: 480px) and (orientation: landscape) { .p-hint { display: none; } .p-main { min-height: 0; flex-direction: row; } .p-knock { width: 76px; height: 76px; } }

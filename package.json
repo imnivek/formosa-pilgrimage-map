@@ -1,6 +1,6 @@
 {
   "name": "formosa-pilgrimage-map",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "寶島神明朝聖地圖 — 遊戲化線上朝聖平台（原型）",
   "type": "module",
   "private": true,

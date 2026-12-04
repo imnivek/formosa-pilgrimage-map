@@ -64,6 +64,7 @@ function broadcast(msg, room = null, except = null) {
   const raw = JSON.stringify(msg);
   for (const [ws, p] of clients) if (ws !== except && ws.readyState === 1 && (!room || p.room === room)) ws.send(raw);
 }
+const ACTS = ['bow', 'throw', 'wave', 'wash', 'offer', 'shake'];
 const pub = (p) => ({ id: p.id, name: p.name, look: p.look, x: p.x, z: p.z, r: p.r, a: p.a });
 
 wss.on('connection', (ws) => {
@@ -91,7 +92,8 @@ wss.on('connection', (ws) => {
         }
         break;
       }
-      case 'pos': p.x = num(m.x, -500, 500); p.z = num(m.z, -500, 500); p.r = num(m.r, -10, 10); p.a = num(m.a, 0, 3) | 0; p.dirty = true; break;
+      case 'pos': p.x = num(m.x, -500, 500); p.z = num(m.z, -500, 500); p.r = num(m.r, -10, 10); p.a = num(m.a, 0, 99) | 0; p.dirty = true; break;   // a：十位數 = 樓層、個位數 = 動作
+      case 'act': if (p.room && ACTS.includes(m.n)) broadcast({ t: 'act', id: p.id, n: m.n }, p.room, ws); break;
       case 'emote': if (p.room) broadcast({ t: 'emote', id: p.id, e: clean(m.e, 12) }, p.room); break;
       case 'support': {
         const t = TEMPLES.find((x) => x.id === m.temple);

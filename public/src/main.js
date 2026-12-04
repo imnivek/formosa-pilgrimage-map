@@ -8,12 +8,16 @@ import { MapScene } from './scenes/map.js';
 import { TempleScene } from './scenes/temple.js';
 import { templeById } from './data.js';
 import * as act from './activities.js';
+import * as models from './models.js';
+import { openJournal, checkReminder } from './practice.js';
 
 const canvas = document.getElementById('game');
 const mobile = matchMedia('(pointer: coarse)').matches || Math.min(innerWidth, innerHeight) < 560;
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
 renderer.setPixelRatio(Math.min(devicePixelRatio || 1, mobile ? 1.75 : 2));
 renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+models.initEnv(renderer);
+await models.preload(['pilgrim', 'props', 'luohan']);   // 角色與道具模型先載入，場景才能同步建立
 
 const fade = document.getElementById('fade');
 const game = {
@@ -22,6 +26,19 @@ const game = {
   addMerit(n, toast = true) { this.profile.merit += n; this.save(); this.ui.refreshMe(); if (toast) this.ui.toast(`功德 +${n}`); },
   setScene(s) { if (this.scene && this.entered) this.scene.exit(); this.scene = s; this.entered = true; resize(); s.enter(); },
   async transition(fn) { fade.classList.add('on'); await new Promise((r) => setTimeout(r, 380)); await fn(); await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))); fade.classList.remove('on'); },
+  // 個人禪修空間：wake = 播放醒來的動作；rebuild = 換了本尊，重建房間
+  toHome(wake = false, rebuild = false) {
+    if (this.scene === this.home && this.entered && !rebuild) return;
+    this.sound.whoosh();
+    this.transition(async () => {
+      if (!this.home || rebuild || this.home.def.owner !== this.profile.name) {
+        const def = (await import('./temples/room.js')).buildRoom(this); def.owner = this.profile.name;
+        this.home = new TempleScene(this, def, { id: 'home', name: def.name });
+      }
+      this.home.setLook(); this.home.wakeNext = wake; this.setScene(this.home);
+    });
+  },
+  openJournal() { openJournal(this); },
   toMap() { if (this.scene === this.map && this.entered) return; this.sound.whoosh(); this.transition(() => { this.map.setLook(); this.setScene(this.map); }); },
   enterTemple(id) {
     const t = templeById(id); if (!t || !this.net.isUnlocked(t)) return;
@@ -44,7 +61,8 @@ const game = {
       creator.setLook(this.profile.look); document.getElementById('creator').classList.remove('hidden');
       act.setupCreator(this, () => creator.setLook(this.profile.look), () => {
         this.save(); this.net.hello(); document.getElementById('creator').classList.add('hidden');
-        this.transition(() => { const next = first || !back || back === creator ? this.map : back; next.setLook?.(); this.setScene(next); });
+        if (first || !back || back === creator || back === this.home) return this.toHome(first, true);
+        this.transition(() => { back.setLook?.(); this.setScene(back); });
       });
     });
   },
@@ -55,6 +73,7 @@ window.__game = game; // 方便除錯
 const creator = (() => {
   const scene = new THREE.Scene(); scene.background = new THREE.Color(0xfbe9c8);
   const camera = new THREE.PerspectiveCamera(36, 1, 0.1, 100);
+  models.applyEnv(scene, 0.4);
   scene.add(new THREE.HemisphereLight(0xffffff, 0xd9b58a, 1.8)); const sun = new THREE.DirectionalLight(0xfff3dd, 1.6); sun.position.set(3, 6, 5); sun.castShadow = true; scene.add(sun);
   const ped = new THREE.Group(); add(ped, cyl(1.5, 1.7, 0.3, mat(0xb5302a), 0, -0.15, 0, 32), cyl(1.3, 1.3, 0.04, mat(0xf0c040, { emissive: 0x5a3d00 }), 0, 0.01, 0, 32)); ped.children.forEach((m) => { m.receiveShadow = true; }); scene.add(ped);
   const floor = new THREE.Mesh(new THREE.CircleGeometry(30, 40), mat(0xf6d9a8)); floor.rotation.x = -Math.PI / 2; floor.position.y = -0.3; scene.add(floor);
@@ -96,7 +115,7 @@ document.getElementById('btn-start').onclick = () => {
   game.sound.ensure(); game.sound.bell(); game.sound.startAmbient();
   document.getElementById('title').classList.add('hidden');
   if (!game.profile.name) game.openCreator(true);
-  else game.transition(() => game.setScene(game.map));
+  else game.toHome(true);
 };
 addEventListener('pointerdown', () => game.sound.ensure(), { once: true });
 
@@ -104,11 +123,12 @@ const clock = new THREE.Clock(), labelsRoot = document.getElementById('labels');
 function frame() {
   requestAnimationFrame(frame);
   const dt = Math.min(0.05, clock.getDelta()), s = game.scene; if (!s) return;
-  s.update(dt); renderer.render(s.scene, s.camera);
+  s.update(dt); models.tickDeities(dt, s.scene); renderer.render(s.scene, s.camera);
   labelsRoot.style.visibility = game.labelsHidden ? 'hidden' : '';
   game.labels.update(s.camera, W, H);
 }
 frame();
+setInterval(() => { if (game.entered && game.profile.name) checkReminder(game); }, 30000);
 document.getElementById('boot').classList.add('done');
 
 if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) navigator.serviceWorker.register('sw.js').catch(() => {});

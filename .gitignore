@@ -2,3 +2,7 @@ node_modules/
 data/
 .DS_Store
 .claude/
+
+畫風參考/
+art/logs/
+__pycache__/

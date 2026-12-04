@@ -4,6 +4,7 @@ import { mat, glow, box, cyl, ball, cone, add, bend } from '../gfx.js';
 import { buildCharacter } from '../character.js';
 import { TEMPLES, COAST, ISLETS, PEAKS, RING, HSR_FROM, TRANSPORTS, project, distanceKm, templeById } from '../data.js';
 import * as act from '../activities.js';
+import { applyEnv } from '../models.js';
 
 const KM = 11.1; // 1 場景單位 ≈ 11.1 公里
 const OFFSET = { xingtian: [0.5, -1.5], longshan: [-0.9, 0.35] }; // 臺北兩廟太近，圖示稍微錯開
@@ -24,6 +25,7 @@ export class MapScene {
     const scene = (this.scene = new THREE.Scene());
     scene.background = new THREE.Color(0xa9e2f7); scene.fog = new THREE.Fog(0xa9e2f7, 90, 220);
     this.camera = new THREE.PerspectiveCamera(40, 1, 1, 500);
+    applyEnv(scene);
     scene.add(new THREE.HemisphereLight(0xffffff, 0x8fb8c8, 1.7));
     const sun = new THREE.DirectionalLight(0xfff3dd, 1.9); sun.position.set(18, 40, 14); sun.castShadow = true;
     sun.shadow.mapSize.set(2048, 2048); Object.assign(sun.shadow.camera, { left: -24, right: 24, top: 26, bottom: -26, near: 1, far: 100 }); sun.shadow.bias = -0.0008;

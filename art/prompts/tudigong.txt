@@ -1,0 +1,12 @@
+Generate one image with your image generation tool and save it as ./art/concept/tudigong.png (aspect 3:2 landscape).
+Layout: a character design sheet showing the SAME single figure three times side by side on one plain background: front view, three-quarter view, back view. Full figure visible, feet/base included, nothing cropped.
+Subject: Tudigong, the Earth God (福德正神土地公) as a cute smiling grandfather art-toy: seated on a small chair; long white beard and white eyebrows; rosy cheeks and happy curved smiling eyes; dark brown squire hat with two side flaps and a gold ornament; golden-yellow robe with red trim; left hand holds a gold ingot (yuanbao), right hand holds a wooden walking staff. Accent colour: golden yellow; dark colour: warm brown.
+STYLE (keep identical for the whole series; the attached image is a STYLE reference only — do NOT copy its character, pose, TV, game controller, text or layout):
+Collectible designer vinyl art-toy / blind-box figure, rendered in 3D (Cinema4D + Octane look), soft studio lighting, clean pale grey-white seamless background.
+Proportions: about 2 heads tall. Oversized wide oval head (wider than tall), tiny bean-shaped body, short chunky limbs, mitten-like hands.
+Face: features placed low on the face; very large round glossy dark-brown eyes with one big white highlight, set wide apart; tiny dot nose; tiny or no mouth; round pink blush discs under the outer corner of each eye; short thick wedge-shaped eyebrows; big round ears set low.
+Costume: traditional clothing simplified into big rounded colour blocks; every block edged with a thin polished gold bevel; one or two cloud-swirl (ruyi) ornaments; glossy glazed-ceramic / vinyl surfaces; polished gold metal parts.
+Palette rule: about 60% ivory white, 20% one main accent colour, 10% one dark colour, 10% polished gold; peach skin.
+Signature: one large thin ring halo behind the head/back (accent colour with a short gold segment).
+Absolutely no text, no letters, no Chinese characters, no logos, no watermark, no frame.
+After saving, print the path and pixel size.

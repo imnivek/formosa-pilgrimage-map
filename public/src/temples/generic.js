@@ -14,12 +14,12 @@ export function buildGeneric(temple) {
   S.add(hl.lower); root.add(hl.upper); fades.push({ box: [-9, 9, -4, 8], foot: [-8, 8, -13.5, -2.5], top: hl.top, meshes: makeFadeable(mergeStatic(hl.upper)), v: 1 });
   boxes.push([-7.3, 7.3, -12.8, -3.4]);
   S.add(box(10.5, 1.3, 2.4, mat(0x9c2a22, { emissive: 0x1a0806 }), 0, 1.25, -10.4)); S.add(box(10.7, 0.12, 2.6, C.gold(), 0, 1.94, -10.4));
-  put(buildDeity(temple.deityKind, 1.05), 0, 2.0, -10.6);
+  const statue = put(buildDeity(temple.deityKind, 1.05), 0, 2.0, -10.6);
   put(plaque(temple.deity, { w: 2.8, h: 0.5, bg: '#7a1f1a' }), 0, 1.6, -9.14);
   put(offeringTable(3.4), 0, 0.6, -6.2);
   put(plaque(temple.name, { w: Math.min(5, 0.8 * [...temple.name].length), h: 0.95 }), 0, 4.75, -3.72);
   lanternRow(S, -4.4, 4.4, 4.2, -3.5, 2, 0.42);
-  put(burner(1.05), 0, 0, 1.2); circles.push([0, 1.2, 1.15]);
+  put(burner(1.05), 0, 0, 7.2); circles.push([0, 7.2, 1.15]);   // 香爐放在廟埕中央，不擋參拜鏡頭
   for (const s of [-1, 1]) {
     S.add(box(0.5, 2.2, 44, brickMat(12, 1), 17 * s, 1.1, 4)); boxes.push(s > 0 ? [16.7, 17.5, -18, 26] : [-17.5, -16.7, -18, 26]);
     put(tree(5), 12.5 * s, 0, 14); put(tree(4.2, 0x3f8f5f), 13 * s, 0, -2); put(pot(), 5.2 * s, 0, -2.6); put(pot(0xffd166), 8.4 * s, 0, 1.2);
@@ -32,7 +32,7 @@ export function buildGeneric(temple) {
   put(plaque('臨時行宮', { w: 2.4, h: 0.6, bg: '#5a4634', fg: '#f6e7c0', frame: '#3a2c20' }), 0, 6.3, 22.35);
   mergeStatic(S);
   const stations = [
-    { id: 'main', kind: 'deity', deity: temple.deityKind, title: temple.deity, sub: `${temple.name}・主祀`, x: 0, z: 4.2, r: 2.2, face: Math.PI, cam: { p: [0, 3.3, 0.4], t: [0, 4.2, -10.6] },
+    { id: 'main', kind: 'deity', deity: temple.deityKind, title: temple.deity, sub: `${temple.name}・主祀`, x: 0, z: -1.5, r: 1.5, face: Math.PI, look: [0, 3.5, -10.6], statue, back: 5,
       info: `${temple.blurb} 這裡是信眾集氣啟動的臨時行宮，廟方正式進駐後將依實景重建。`, extras: ['bwei'] },
     { id: 'exit', kind: 'exit', title: '廟門', sub: '離開廟宇・回到地圖', x: 0, z: 24.4, r: 1.8, info: '回到寶島神明地圖。' },
   ];

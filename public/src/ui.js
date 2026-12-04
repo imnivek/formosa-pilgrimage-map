@@ -19,6 +19,7 @@ export class UI {
     this.el = { hud: $('hud'), card: $('card'), guide: $('guide'), trip: $('trip'), toasts: $('toasts'), modal: $('modal'), emotes: $('emotes') };
     $('btn-me').onclick = () => { game.sound.tick(); game.openPassport(); };
     $('btn-map').onclick = () => { game.sound.tick(); game.toMap(); };
+    $('btn-home').onclick = () => { game.sound.tick(); game.toHome(); };
     $('btn-list').onclick = () => { game.sound.tick(); game.openTempleList(); };
     $('btn-sound').onclick = () => { const s = game.sound; s.on = !s.on; game.profile.sound = s.on; game.save(); $('btn-sound').textContent = s.on ? '🔊' : '🔇'; s.tick(); };
     $('btn-sound').textContent = game.profile.sound ? '🔊' : '🔇';
@@ -29,9 +30,9 @@ export class UI {
   show(on) { this.el.hud.classList.toggle('hidden', !on); }
   setMode(mode) { document.body.classList.remove('mode-map', 'mode-temple'); document.body.classList.add('mode-' + mode); this.show(true); this.refreshMe(); this.el.emotes.classList.add('hidden'); }
   refreshMe() { $('hud-name').textContent = this.game.profile.name || '信眾'; $('hud-merit').textContent = this.game.profile.merit; }
-  hud({ place, people, online, global }) {
+  hud({ place, people, online, global, solo }) {
     $('hud-place').textContent = place;
-    $('hud-people').textContent = online ? (global ? `🟢 全臺 ${people} 位信眾在線` : `🟢 同場 ${people} 位信眾`) : '⚪ 單機模式（未連線）';
+    $('hud-people').textContent = solo ? '🏠 個人空間（只有你自己）' : online ? (global ? `🟢 全臺 ${people} 位信眾在線` : `🟢 同場 ${people} 位信眾`) : '⚪ 單機模式（未連線）';
   }
   toast(text) {
     const t = h('div', { class: 'toast' }, text); this.el.toasts.append(t);
