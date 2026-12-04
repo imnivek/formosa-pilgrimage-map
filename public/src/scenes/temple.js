@@ -228,12 +228,59 @@ export class TempleScene {
 
   // 情境音樂：禪修空間是古琴與洞簫，廟裡是古箏二胡與鐘聲，修行時換成沒有節拍的持續音（不跟木魚搶拍子）
   sceneMusic(practice = false) { const home = !!this.def.private; this.game.sound.setMusic(practice ? 'practice' : home ? 'home' : 'temple', home ? 'amb_home' : 'amb_temple'); }
+  // ───────── 自動取景 ─────────
+  // 參拜／修行的機位不寫死：依序試幾個位置，從鏡頭往「人」和「神像」各打幾條視線，
+  // 挑第一個完全沒被柱子、牆、供桌擋住的；都有遮擋就選擋最少的。回傳 { side, back, up }
+  pickView(kind, s) {
+    const P = this.portrait, y = this.H(s.x, s.z, s.level), rot = s.face ?? Math.PI, fx = Math.sin(rot), fz = Math.cos(rot), rx = fz, rz = -fx;
+    const V = (x, yy, z) => new THREE.Vector3(x, yy, z);
+    this.scene.updateMatrixWorld(true);
+    const mine = new Set(); this.me.group.traverse((o) => mine.add(o));
+    const occ = []; this.scene.traverseVisible((o) => { if (o.isMesh && !o.isSkinnedMesh && !mine.has(o) && o.material && !Array.isArray(o.material) && o.material.opacity > 0.5 && o.geometry?.attributes?.position) occ.push(o); });
+    const hit = (cam, targets) => {
+      let n = 0;
+      for (const [t, margin] of targets) { const d = _rd.copy(t).sub(cam), len = d.length(); if (len <= margin) continue; _ray.set(cam, d.divideScalar(len)); _ray.far = len - margin; if (_ray.intersectObjects(occ, false).length) n++; }
+      return n;
+    };
+    let cands, camOf, targets;
+    if (kind === 'worship') {
+      const back0 = (s.back ?? 4.8) + (P ? 1.3 : 0), up0 = (s.up ?? 2.8) + (P ? 0.4 : 0);
+      // 偏好順序：原本的越肩位置 → 換邊／置中 → 靠近一點 → 壓低（從匾額、燈籠底下看）→ 再往旁邊 → 拉高
+      const mk = (side, back, up = 0) => ({ side, back, up });
+      cands = [mk(0.9, 1), mk(-0.9, 1), mk(0, 1), mk(0.9, 0.8), mk(-0.9, 0.8), mk(0, 0.8),
+        mk(0.9, 1, -0.8), mk(-0.9, 1, -0.8), mk(0.9, 0.8, -0.8), mk(-0.9, 0.8, -0.8),
+        mk(1.8, 1), mk(-1.8, 1), mk(1.8, 0.8), mk(-1.8, 0.8), mk(0.9, 0.62), mk(-0.9, 0.62), mk(0, 0.62),
+        mk(0.9, 1, -1.5), mk(-0.9, 1, -1.5), mk(0, 0.62, -1.5), mk(2.7, 1), mk(-2.7, 1), mk(0.9, 1, 1.3), mk(-0.9, 1, 1.3), mk(0, 0.8, 1.3)];
+      camOf = (c) => V(s.x - fx * back0 * c.back + rx * c.side, y + up0 + c.up, s.z - fz * back0 * c.back + rz * c.side);
+      targets = [[V(s.x, y + 1.3, s.z), 0.45], [V(s.x + rx * 0.4, y + 0.75, s.z + rz * 0.4), 0.45], [V(s.x - rx * 0.4, y + 0.75, s.z - rz * 0.4), 0.45]];
+      if (s.look) { const [lx, ly, lz] = s.look; targets.push([V(lx, ly, lz), 1.3], [V(lx, ly + 0.8, lz), 1.3], [V(lx + rx * 0.7, ly - 0.6, lz + rz * 0.7), 1.3], [V(lx - rx * 0.7, ly - 0.6, lz - rz * 0.7), 1.3]); }   // 胸口、臉、左右下襬
+    } else {
+      const d0 = P ? 4.4 : 3.5, h0 = P ? 2.5 : 2.0;
+      cands = []; for (const back of [1, 0.8]) for (const side of [1.5, -1.5, 0.5, -0.5, 2.6, -2.6]) cands.push({ side, back, up: 0 });
+      camOf = (c) => V(s.x + fx * d0 * c.back + rx * c.side, y + h0 + c.up, s.z + fz * d0 * c.back + rz * c.side);
+      targets = [[V(s.x, y + 1.0, s.z), 0.4], [V(s.x + rx * 0.35, y + 0.55, s.z + rz * 0.35), 0.4], [V(s.x - rx * 0.35, y + 0.55, s.z - rz * 0.35), 0.4]];
+    }
+    let best = cands[0], bs = 1e9;
+    for (const c of cands) {
+      const cam = camOf(c), score = hit(cam, targets) + (this.blocked(cam.x, cam.z, s.level) ? 1.5 : 0);   // 機位本身卡在牆或柱子裡也要避開
+      if (score < bs) { bs = score; best = c; if (!score) break; }
+    }
+    best.score = bs; return best;
+  }
+  // 參拜／修行時，(x,z) 是否擋在鏡頭與自己之間（路過的香客、其他信眾走進鏡頭前就先隱藏）
+  inShot(x, z) {
+    if (this.mode !== 'worship' && this.mode !== 'practice') return false;
+    const c = this.camPos, p = this.pos, dx = p.x - c.x, dz = p.z - c.z, l2 = dx * dx + dz * dz || 1;
+    const t = Math.max(0, Math.min(0.82, ((x - c.x) * dx + (z - c.z) * dz) / l2));   // 只看鏡頭到自己前方這一段，不含自己身旁
+    return Math.hypot(x - (c.x + dx * t), z - (c.z + dz * t)) < 1.25;
+  }
   resetView(o = (this.mode === 'worship' || this.mode === 'practice') ? this.orbB : this.orbA) { o.yaw = o.pitch = 0; o.zoom = 1; this.orbT = 0.5; }
   // 參拜：鏡頭移到信眾身後，看得到自己的合十、鞠躬、跪拜與擲筊
   startWorship(s) {
     const g = this.game, m = this.me, say = (n) => g.net.send({ t: 'act', n });
     this.resetView(this.orbB);
     this.mode = 'worship'; this.wst = s; this.pos.x = s.x; this.pos.z = s.z; this.rot = s.face ?? Math.PI; this.praying = true;
+    this.wview = this.pickView('worship', s);
     g.ui.showStation(null); g.ui.guide(''); g.labelsHidden = true; g.sound.qing();
     act.openWorship(g, s, {
       bow: (n) => new Promise((res) => {
@@ -256,6 +303,7 @@ export class TempleScene {
     const g = this.game, m = this.me;
     this.resetView(this.orbB);
     this.mode = 'practice'; this.pst = s; this.pos.x = s.x; this.pos.z = s.z; this.rot = s.face ?? Math.PI; this.praying = false;
+    this.pview = this.pickView('practice', s);
     m.sit(true); g.ui.showStation(null); g.ui.guide(''); g.labelsHidden = true; this.sceneMusic(true);
     const mallet = m.hold('R', prop('mallet', 0.95), 0, -0.06, 0.02); mallet.rotation.x = Math.PI;
     const beads = m.hold('L', prop('beads', 0.8), 0, -0.2, 0.02); beads.rotation.x = Math.PI / 2;
@@ -339,7 +387,7 @@ export class TempleScene {
       const k = Math.min(1, dt * 9); o.x += (o.tx - o.x) * k; o.z += (o.tz - o.z) * k;
       let d = o.tr - o.r; d = Math.atan2(Math.sin(d), Math.cos(d)); o.r += d * k;
       const oy = this.H(o.x, o.z, o.lv || 0); o.ch.setStance(o.a === 3 ? 'kneel' : o.a === 4 ? 'sit' : 'stand');
-      o.ch.group.position.set(o.x, oy + (o.a === 4 ? SIT_Y : 0), o.z); o.ch.group.rotation.y = o.r; o.ch.update(dt, o.a === 1, o.a === 2);
+      o.ch.group.position.set(o.x, oy + (o.a === 4 ? SIT_Y : 0), o.z); o.ch.group.rotation.y = o.r; o.ch.update(dt, o.a === 1, o.a === 2); o.ch.group.visible = !this.inShot(o.x, o.z);
       o.label.pos.set(o.x, oy + 1.85, o.z);
       if (o.bub) { o.bub.pos.set(o.x, oy + 2.35, o.z); if ((o.bubT -= dt) <= 0) { game.labels.remove(o.bub); o.bub = null; } }
     }
@@ -353,6 +401,7 @@ export class TempleScene {
       else { const sp = Math.min(d, 2.6 * dt); w.x += (dx / d) * sp; w.z += (dz / d) * sp; const tr = Math.atan2(dx, dz); let dr = tr - w.rot; dr = Math.atan2(Math.sin(dr), Math.cos(dr)); w.rot += dr * Math.min(1, dt * 8); walking = true; }
       const wy = this.H(w.x, w.z, 0);
       w.ch.group.position.set(w.x, wy, w.z); w.ch.group.rotation.y = w.rot; w.ch.update(dt, walking, w.wait > 0);
+      w.ch.group.visible = !this.inShot(w.x, w.z);
       w.label.pos.set(w.x, wy + 1.85, w.z);
     }
 
@@ -386,16 +435,16 @@ export class TempleScene {
     if (this.focus) { const f = this.focus; tp = _a.copy(P && f.pp ? f.pp : f.p); tl = _b.copy(f.t); fov = f.fov || 42; if (P) { fov += 14; if (!f.pp) tp.y += 0.7; } speed = 3.4; }
     else if (worship) {
       // 取景：信眾（背影）在畫面中下方、神像在上方，兩者的仰俯角取中間再往下壓一點，避開底部面板
-      const s = this.wst, back = (s.back ?? 4.8) + (P ? 1.3 : 0), up = (s.up ?? 2.8) + (P ? 0.4 : 0);
-      tp = _a.set(pos.x - fx * back + fz * 0.9, y + up, pos.z - fz * back - fx * 0.9);
+      const s = this.wst, wv = this.wview || { side: 0.9, back: 1, up: 0 }, back = ((s.back ?? 4.8) + (P ? 1.3 : 0)) * wv.back, up = (s.up ?? 2.8) + (P ? 0.4 : 0) + wv.up;
+      tp = _a.set(pos.x - fx * back + fz * wv.side, y + up, pos.z - fz * back - fx * wv.side);
       const pc = _c.set(pos.x, y + (m.stance === 'kneel' ? 0.6 : 0.95), pos.z), lk = s.look ? _d.set(...s.look) : _d.set(pos.x + fx * 6, y + 2.4, pos.z + fz * 6);
       const ang = (v) => Math.atan2(v.y - tp.y, Math.hypot(v.x - tp.x, v.z - tp.z)), pitch = (ang(pc) + ang(lk)) / 2 - (P ? 0.16 : 0.1);
       const hx = lk.x - tp.x, hz = lk.z - tp.z, hl = Math.hypot(hx, hz) || 1, cp = Math.cos(pitch) * 10;
       tl = _b.set(tp.x + (hx / hl) * cp, tp.y + Math.sin(pitch) * 10, tp.z + (hz / hl) * cp); fov = P ? 62 : 46;
       pivot.copy(pc).lerp(lk, 0.3);
     } else if (practice) {   // 從斜前方看著盤坐的自己
-      const d = P ? 4.4 : 3.5;
-      tp = _a.set(pos.x + fx * d + fz * 1.5, y + (P ? 2.5 : 2.0), pos.z + fz * d - fx * 1.5); tl = _b.set(pos.x + fx * 0.3, y + (P ? 0.1 : 0.3), pos.z + fz * 0.3); fov = P ? 58 : 44;
+      const pv = this.pview || { side: 1.5, back: 1, up: 0 }, d = (P ? 4.4 : 3.5) * pv.back;
+      tp = _a.set(pos.x + fx * d + fz * pv.side, y + (P ? 2.5 : 2.0) + pv.up, pos.z + fz * d - fx * pv.side); tl = _b.set(pos.x + fx * 0.3, y + (P ? 0.1 : 0.3), pos.z + fz * 0.3); fov = P ? 58 : 44;
     } else {
       const c = def.cams?.[this.level] || {}, h = (c.h ?? 14.5) * (P ? 1.31 : 1), b = (c.back ?? 13.5) * (P ? 1.185 : 1);
       tp = _a.set(pos.x, y + h, pos.z + b); tl = _b.set(pos.x, y + 1.0, pos.z - 1.2); fov = P ? 50 : 42; bendT = def.bend ?? 0.0016; speed = 5;
@@ -429,7 +478,7 @@ export class TempleScene {
 }
 const _a = new THREE.Vector3(), _b = new THREE.Vector3(), _c = new THREE.Vector3(), _d = new THREE.Vector3();
 const _e = new THREE.Vector3(), _f = new THREE.Vector3(), _g = new THREE.Vector3(), _h = new THREE.Vector3(), _ax = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0);
-const _q = new THREE.Quaternion(), _q2 = new THREE.Quaternion();
+const _q = new THREE.Quaternion(), _q2 = new THREE.Quaternion(), _ray = new THREE.Raycaster(), _rd = new THREE.Vector3();
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 // 線段 a→b 是否穿過一棟建築的體積（foot＝[x0,x1,z0,z1]，高度 0～top）
 function segBox(a, b, ft, top) {
