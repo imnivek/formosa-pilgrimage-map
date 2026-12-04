@@ -89,7 +89,7 @@ export function buildRoom(game) {
       more: () => [{ label: '📒 功課簿', primary: true, fn: () => openJournal(game) }, { label: '🎯 目標與提醒', fn: () => openGoal(game) }] },
     { id: 'hall', kind: 'hall', title: '寶殿', sub: '累積功課・解鎖聖像', x: -3.1, z: -2.5, r: 1.0, info: '功課累積到門檻，就能請新的佛菩薩聖像回來，選一尊供在佛桌上。',
       more: () => [{ label: '🪷 進寶殿', primary: true, fn: () => openHall(game, () => game.toHome(false, true)) }] },
-    { id: 'door', kind: 'exit', title: '院門', sub: '出門朝聖・前往寶島地圖', x: 0, z: 5.1, r: 1.15, label: '🚶 出門朝聖', info: '穿過庭院，出門到寶島各地的宮廟參拜。隨時可以按右上角的 🏠 回到這裡。' },
+    { id: 'door', kind: 'exit', title: '院門', sub: '出門朝聖・前往寶島地圖', x: 0, z: 5.1, r: 1.15, btn: '🚶 出門朝聖', info: '穿過庭院，出門到寶島各地的宮廟參拜。隨時可以按右上角的 🏠 回到這裡。' },
   ];
   return {
     id: 'home', name: `${name}的禪修空間`, group: root, boxes, circles: [], fades: [], stations, npcs: [], wanderers: [], lampTowers: [], route: [],

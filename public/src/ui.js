@@ -20,6 +20,7 @@ export class UI {
     $('btn-me').onclick = () => { game.sound.tick(); game.openPassport(); };
     $('btn-map').onclick = () => { game.sound.tick(); game.toMap(); };
     $('btn-home').onclick = () => { game.sound.tick(); game.toHome(); };
+    $('btn-view').onclick = () => { game.sound.tick(); game.scene?.resetView?.(); };
     $('btn-list').onclick = () => { game.sound.tick(); game.openTempleList(); };
     $('btn-sound').onclick = () => { const s = game.sound; s.on = !s.on; game.profile.sound = s.on; game.save(); $('btn-sound').textContent = s.on ? '🔊' : '🔇'; s.tick(); };
     $('btn-sound').textContent = game.profile.sound ? '🔊' : '🔇';

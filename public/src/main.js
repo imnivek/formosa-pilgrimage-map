@@ -13,7 +13,7 @@ import { openJournal, checkReminder } from './practice.js';
 
 const canvas = document.getElementById('game');
 const mobile = matchMedia('(pointer: coarse)').matches || Math.min(innerWidth, innerHeight) < 560;
-const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, stencil: true, powerPreference: 'high-performance' });
 renderer.setPixelRatio(Math.min(devicePixelRatio || 1, mobile ? 1.75 : 2));
 renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 models.initEnv(renderer);
@@ -112,7 +112,7 @@ addEventListener('resize', resize); addEventListener('orientationchange', () => 
 resize();
 
 document.getElementById('btn-start').onclick = () => {
-  game.sound.ensure(); game.sound.bell(); game.sound.startAmbient();
+  game.sound.ensure(); game.sound.bell(); game.sound.startMusic();
   document.getElementById('title').classList.add('hidden');
   if (!game.profile.name) game.openCreator(true);
   else game.toHome(true);
