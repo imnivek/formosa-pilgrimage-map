@@ -4,7 +4,7 @@ import { mat, glow, box, cyl, ball, cone, add, bend } from '../gfx.js';
 import { buildCharacter } from '../character.js';
 import { TEMPLES, COAST, ISLETS, PEAKS, RING, HSR_FROM, TRANSPORTS, project, distanceKm, templeById } from '../data.js';
 import * as act from '../activities.js';
-import { applyEnv } from '../models.js';
+import { applyEnv, kit, recolor } from '../models.js';
 
 const KM = 11.1; // 1 場景單位 ≈ 11.1 公里
 const OFFSET = { xingtian: [0.5, -1.5], longshan: [-0.9, 0.35] }; // 臺北兩廟太近，圖示稍微錯開
@@ -56,18 +56,36 @@ export class MapScene {
     for (const [lo, la, r] of ISLETS) {
       const p = project(lo, la), R = r * 10;
       scene.add(cyl(R * 1.25, R * 1.3, 0.1, mat(0xf6e6b4), p.x, -0.2, p.z, 14)); const top = cyl(R, R * 1.08, 0.4, mat(0x9cdc7c), p.x, 0.1, p.z, 14); top.receiveShadow = true; scene.add(top);
+      // 新畫風：島邊多一座椰子樹小島當點綴（不取代島身，島上的宮廟圖示才站得穩）
+      const isl = R > 0.3 && kit('islet', { w: R * 1.5, keep: true }); if (isl) { isl.position.set(p.x + R * 1.5, -0.3, p.z + R * 0.9); isl.rotation.y = lo * 5; scene.add(isl); }
     }
     // 山脈
     const mGreen = mat(0x5fae62, { flatShading: true }), mDark = mat(0x4a9656, { flatShading: true }), snow = mat(0xf7fbff, { flatShading: true });
     for (const [lo, la, h] of PEAKS) {
-      const p = project(lo, la), c = cone(h * 0.8, h * 1.3, h > 1.4 ? mDark : mGreen, p.x, this.landY + h * 0.62, p.z, 6); c.rotation.y = lo * 7; c.castShadow = true; scene.add(c);
+      const p = project(lo, la), mk = kit(h >= 1.8 ? 'snow_mountain' : 'mountain', { h: h * 1.45, keep: true });
+      if (mk) { mk.position.set(p.x, this.landY - 0.03, p.z); mk.rotation.y = lo * 7; const wide = (h * 1.7) / Math.max(mk.userData.dim[0], mk.userData.dim[2]); mk.scale.x *= wide; mk.scale.z *= wide; scene.add(mk); continue; }
+      const c = cone(h * 0.8, h * 1.3, h > 1.4 ? mDark : mGreen, p.x, this.landY + h * 0.62, p.z, 6); c.rotation.y = lo * 7; c.castShadow = true; scene.add(c);
       if (h >= 1.8) { const s = cone(h * 0.26, h * 0.42, snow, p.x, this.landY + h * 1.07, p.z, 6); s.rotation.y = lo * 7; scene.add(s); }
     }
     // 樹
-    const rand = rng(7), tg = new THREE.ConeGeometry(0.16, 0.42, 5), trees = new THREE.InstancedMesh(tg, mat(0x4f9f5a), 260), m4 = new THREE.Matrix4();
-    let n = 0;
-    while (n < 260) { const x = -8 + rand() * 20, z = -18 + rand() * 36; if (!inPoly(x, z, poly) || !inPoly(x + 0.3, z, poly) || !inPoly(x - 0.3, z, poly)) continue; const s = 0.7 + rand() * 0.8; m4.makeScale(s, s, s).setPosition(x, this.landY + 0.2 * s, z); trees.setMatrixAt(n++, m4); }
-    trees.castShadow = true; scene.add(trees);
+    const rand = rng(7), m4 = new THREE.Matrix4();
+    const grove = ['tree_cluster', 'pine'].map((nm) => { let mesh = null; kit(nm, {})?.traverse((o) => { if (o.isMesh) mesh = o; }); return mesh; });
+    if (grove[0]) {   // 新畫風：圓球樹叢與松樹（同一個模型用實例化畫很多棵）
+      const q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), pos = new THREE.Vector3(), sc = new THREE.Vector3();
+      const sets = grove.filter(Boolean).map((mesh, i) => new THREE.InstancedMesh(mesh.geometry, mesh.material, i ? 36 : 96));
+      const count = sets.map(() => 0);
+      while (count.some((c, i) => c < sets[i].count)) {
+        const x = -8 + rand() * 20, z = -18 + rand() * 36; if (!inPoly(x, z, poly) || !inPoly(x + 0.4, z, poly) || !inPoly(x - 0.4, z, poly)) continue;
+        const k = count[0] < sets[0].count ? 0 : 1, s = (k ? 0.75 : 0.6) * (0.75 + rand() * 0.6);
+        m4.compose(pos.set(x, this.landY - 0.02, z), q.setFromAxisAngle(up, rand() * 6.28), sc.set(s, s, s)); sets[k].setMatrixAt(count[k]++, m4);
+      }
+      for (const t of sets) { t.castShadow = true; t.userData.keep = true; scene.add(t); }
+    } else {
+      const tg = new THREE.ConeGeometry(0.16, 0.42, 5), trees = new THREE.InstancedMesh(tg, mat(0x4f9f5a), 260);
+      let n = 0;
+      while (n < 260) { const x = -8 + rand() * 20, z = -18 + rand() * 36; if (!inPoly(x, z, poly) || !inPoly(x + 0.3, z, poly) || !inPoly(x - 0.3, z, poly)) continue; const s = 0.7 + rand() * 0.8; m4.makeScale(s, s, s).setPosition(x, this.landY + 0.2 * s, z); trees.setMatrixAt(n++, m4); }
+      trees.castShadow = true; scene.add(trees);
+    }
     // 鐵路環＋高鐵
     const ring = (this.ring = RING.map(([lo, la]) => { const p = project(lo, la); return new THREE.Vector3(p.x, this.landY + 0.03, p.z); }));
     const rail = mat(0x6d6a66), hsr = mat(0xf08a2a);
@@ -77,11 +95,15 @@ export class MapScene {
       if (i >= HSR_FROM) { const h = box(len, 0.035, 0.07, hsr, mid.x, mid.y + 0.02, mid.z); h.rotation.y = ry; h.translateZ(0.16); scene.add(h); }
       scene.add(cyl(0.11, 0.11, 0.05, mat(0xfaf6ee), a.x, a.y, a.z, 8));
     });
+    // 幾個大站放一座小車站（臺北、花蓮、臺東、高雄、臺中）
+    for (const i of [0, 8, 12, 17, 24]) { const st = kit('station', { w: 0.8, keep: true }); if (!st) break; const a = ring[i], out = new THREE.Vector3(a.x - cx, 0, a.z - cz).normalize(); st.position.set(a.x + out.x * 0.6, this.landY - 0.02, a.z + out.z * 0.6); st.rotation.y = Math.atan2(-out.x, -out.z); scene.add(st); }
     // 雲
     this.clouds = [];
     const cm = glow(0xffffff, { transparent: true, opacity: 0.85 });
     for (let i = 0; i < 7; i++) {
-      const g = new THREE.Group(); add(g, ball(1.2, cm, 0, 0, 0, 1.6, 0.6, 1), ball(0.9, cm, 1.2, 0.1, 0.2, 1.4, 0.6, 1), ball(0.8, cm, -1.1, 0, -0.1, 1.4, 0.55, 1));
+      const g = kit('cloud', { w: 2.1 + (i % 3) * 0.5, keep: true }) || new THREE.Group();
+      if (!g.children.length) add(g, ball(1.2, cm, 0, 0, 0, 1.6, 0.6, 1), ball(0.9, cm, 1.2, 0.1, 0.2, 1.4, 0.6, 1), ball(0.8, cm, -1.1, 0, -0.1, 1.4, 0.55, 1));
+      else { g.traverse((o) => { if (o.isMesh) o.castShadow = false; }); g.children[0].rotation.x = -0.95; }   // 往後躺，俯視時看得到正面的金色雲紋
       g.position.set(-26 + rand() * 52, 5 + rand() * 3, -22 + rand() * 44); g.userData.v = 0.25 + rand() * 0.35; scene.add(g); this.clouds.push(g);
     }
   }
@@ -102,11 +124,16 @@ export class MapScene {
     const m = this.markers.get(id), net = this.game.net, open = net.isUnlocked(m.t);
     if (m.open !== open) {
       if (m.model) m.g.remove(m.model);
-      const g = (m.model = new THREE.Group()), c = (a, b) => mat(open ? a : b);
-      add(g, box(0.9, 0.14, 0.7, c(0xc9c2b4, 0xb9b6b0), 0, 0.07, 0), box(0.66, 0.36, 0.48, c(0xc8322b, 0x9d9a96), 0, 0.32, 0), box(0.2, 0.26, 0.02, c(0x5a2a1a, 0x7d7a76), 0, 0.27, 0.25));
+      const tk = kit('map_temple', { h: 0.98, keep: true });
+      if (tk) {   // 新畫風的小廟；還沒解鎖的改成灰階
+        if (!open) tk.traverse((o) => { if (o.isMesh) o.material = recolor(o.material, 'locked', (r, g, b) => { const l = r * 0.4 + g * 0.45 + b * 0.15; return [l * 0.5 + 62, l * 0.5 + 62, l * 0.5 + 64]; }); });
+        m.model = tk; tk.scale.multiplyScalar(1.45); m.g.add(tk); m.open = open;
+      }
+      const g = tk ? new THREE.Group() : (m.model = new THREE.Group()), c = (a, b) => mat(open ? a : b);
+      if (!tk) add(g, box(0.9, 0.14, 0.7, c(0xc9c2b4, 0xb9b6b0), 0, 0.07, 0), box(0.66, 0.36, 0.48, c(0xc8322b, 0x9d9a96), 0, 0.32, 0), box(0.2, 0.26, 0.02, c(0x5a2a1a, 0x7d7a76), 0, 0.27, 0.25));
       const roof = cone(0.66, 0.34, c(0xe8742f, 0x8a8782), 0, 0.67, 0, 4); roof.rotation.y = Math.PI / 4; roof.scale.set(1.15, 1, 0.85); g.add(roof);
-      add(g, ball(0.08, c(0xf2c443, 0xa9a6a0), 0, 0.88, 0));
-      g.traverse((o) => { if (o.isMesh) o.castShadow = true; }); g.scale.setScalar(1.25); m.g.add(g); m.open = open;
+      if (!tk) { add(g, ball(0.08, c(0xf2c443, 0xa9a6a0), 0, 0.88, 0));
+      g.traverse((o) => { if (o.isMesh) o.castShadow = true; }); g.scale.setScalar(1.25); m.g.add(g); m.open = open; }
     }
     m.ring.material.color.set(open ? 0xffc533 : 0xffffff); m.ring.material.opacity = open ? 0.95 : 0.5;
     if (m.label) {
@@ -208,7 +235,9 @@ export class MapScene {
   }
   vehicle(mode) {
     const g = new THREE.Group(), w = mat(0xfaf8f2), dark = mat(0x2f3540), wheel = (x, z) => { const c = cyl(0.09, 0.09, 0.06, dark, x, 0.09, z, 8); c.rotation.z = Math.PI / 2; return c; };
-    if (mode === 'walk') { const ch = buildCharacter(this.game.profile.look); ch.group.scale.setScalar(0.85); g.add(ch.group); g.userData.ch = ch; }
+    const vk = mode !== 'walk' && kit(mode, { size: { bus: 1.25, train: 2.5, hsr: 2.6, plane: 2.3 }[mode], keep: true });
+    if (vk) { if (mode === 'plane') vk.position.y = -vk.userData.dim[1] / 2; g.add(vk); }
+    else if (mode === 'walk') { const ch = buildCharacter(this.game.profile.look); ch.group.scale.setScalar(0.85); g.add(ch.group); g.userData.ch = ch; }
     else if (mode === 'bus') { add(g, box(0.46, 0.4, 1.1, mat(0x3fa66b), 0, 0.36, 0), box(0.47, 0.16, 0.98, dark, 0, 0.44, 0), box(0.46, 0.06, 1.1, w, 0, 0.59, 0)); for (const x of [-0.22, 0.22]) for (const z of [-0.35, 0.35]) g.add(wheel(x, z)); }
     else if (mode === 'train') { for (let i = 0; i < 3; i++) add(g, box(0.4, 0.38, 0.86, mat(i ? 0x2d5fa8 : 0xf08a2a), 0, 0.33, 0.9 - i * 0.92), box(0.41, 0.13, 0.72, dark, 0, 0.42, 0.9 - i * 0.92), box(0.42, 0.05, 0.86, w, 0, 0.22, 0.9 - i * 0.92)); }
     else if (mode === 'hsr') { add(g, box(0.4, 0.34, 2.3, w, 0, 0.31, -0.2), ball(0.2, w, 0, 0.29, 1.0, 1, 0.82, 2.4), box(0.41, 0.07, 2.3, mat(0xf08a2a), 0, 0.27, -0.2), box(0.41, 0.09, 2.0, dark, 0, 0.4, -0.2)); }

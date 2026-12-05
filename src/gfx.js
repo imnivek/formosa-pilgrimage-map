@@ -15,11 +15,29 @@ export function patch(m) {
   return m;
 }
 
+// ───────── 新畫風（搪膠公仔）：程式拼的建築也用帶光澤的材質，並把石灰、磚紅、青銅色換成象牙白、朱紅與金 ─────────
+// 網址加 ?classic 會回到原本的霧面材質與配色
+export const CLASSIC = new URLSearchParams(location.search).has('classic');
+const TOY = {
+  0xb9b2a6: 0xe6d9bd, 0x8f897e: 0xcfb98f, 0xc4bdac: 0xd6cab0, 0xa9a294: 0xd8caaa, 0xd8d2c4: 0xe8dec6,   // 石材 → 象牙白
+  0xb5302a: 0xd23a2b, 0x8a2520: 0xab2a22, 0x9c2a22: 0xc43328, 0xa63a2c: 0xcf4030, 0x7a2a22: 0xa82c24, 0xc9532c: 0xd8472d, 0xb2533a: 0xcf4a34,   // 紅 → 朱紅
+  0x7a4a2c: 0x9a5a34, 0x8a5a36: 0xa9603a, 0xc79a62: 0xdaa868, 0x9c6a42: 0xb87a48, 0x5a4634: 0x7a5236,   // 木色偏暖
+  0x6b5a3a: 0xb8862e, 0x8a7444: 0xd2a23c,   // 青銅 → 金銅
+  0x2f8f8f: 0xf3e7cf,                        // 屋脊色帶 → 象牙白
+  0x4fbbe6: 0x5cc4c8, 0x7fd4ee: 0x8fdcd6,   // 地圖的海 → 青瓷色
+};
+const GOLD = new Set([0xf0c040, 0xc9962a, 0xf2c443, 0xb8862e, 0xd2a23c]);
+function toy(color, o) {
+  const c = TOY[color] ?? color, gold = GOLD.has(c);
+  const p = { color: c, roughness: gold ? 0.3 : 0.4, metalness: gold ? 0.6 : 0, envMapIntensity: gold ? 1 : 0.28, ...o };
+  if (gold && p.emissive != null) p.emissive = new THREE.Color(p.emissive).multiplyScalar(0.45);
+  return new THREE.MeshStandardMaterial(p);
+}
 const cache = new Map();
 export function mat(color, o = {}) {
   const key = color + JSON.stringify(o);
   let m = cache.get(key);
-  if (!m) { m = patch(new THREE.MeshLambertMaterial({ color, ...o })); cache.set(key, m); }
+  if (!m) { m = patch(CLASSIC ? new THREE.MeshLambertMaterial({ color, ...o }) : toy(color, o)); cache.set(key, m); }
   return m;
 }
 export function glow(color, o = {}) {
@@ -28,7 +46,7 @@ export function glow(color, o = {}) {
   if (!m) { m = patch(new THREE.MeshBasicMaterial({ color, ...o })); cache.set(key, m); }
   return m;
 }
-export const texMat = (map, o = {}) => patch(new THREE.MeshLambertMaterial({ map, ...o }));
+export const texMat = (map, o = {}) => patch(CLASSIC ? new THREE.MeshLambertMaterial({ map, ...o }) : new THREE.MeshStandardMaterial({ map, roughness: 0.45, metalness: 0, envMapIntensity: 0.28, ...o }));
 export const texGlow = (map, o = {}) => patch(new THREE.MeshBasicMaterial({ map, ...o }));
 
 // 常用色

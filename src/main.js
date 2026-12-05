@@ -20,7 +20,7 @@ renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadow
 renderer.toneMapping = THREE.NeutralToneMapping;   // 高光柔和收尾，不會整片過曝
 const fx = createFx(renderer, { mobile });
 models.initEnv(renderer);
-await models.preload(['pilgrim', 'props']);   // 角色與道具模型先載入，場景才能同步建立（神像與羅漢各自非同步載入）
+await models.preload(['pilgrim', 'props', 'kit']);   // 角色與道具模型先載入，場景才能同步建立（神像與羅漢各自非同步載入）
 
 const fade = document.getElementById('fade');
 const game = {

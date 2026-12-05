@@ -41,11 +41,16 @@ input { font: inherit; user-select: text; -webkit-user-select: text; }
 .chip .col, .trip .col { display: flex; flex-direction: column; line-height: 1.2; min-width: 0; }
 .chip b { font-size: 14px; max-width: 8em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .chip small { font-size: 11px; color: var(--ink-l); } .chip small i { font-style: normal; color: var(--red); font-weight: 700; }
-.chip .ava { width: 32px; height: 32px; border-radius: 50%; background: var(--red); display: grid; place-items: center; font-size: 17px; }
+.chip .ava { width: 32px; height: 32px; border-radius: 50%; background: #fff3dc; display: grid; place-items: center; font-size: 17px; }
 .chip.place { padding: 6px 14px; flex-direction: column; align-items: flex-start; gap: 0; justify-content: center; }
 .hud-btns { margin-left: auto; display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
 .hud-btns button { width: 44px; height: 44px; border-radius: 50%; background: rgba(255, 248, 234, .94); box-shadow: 0 2px 8px rgba(74, 44, 26, .22); font-size: 20px; }
 .hud-btns button:active, .chip.me:active { transform: scale(.94); }
+/* 新畫風圖示（art/concept/ui_icons.png 切出來的去背小圖） */
+.hud-btns button { display: grid; place-items: center; padding: 0; }
+.hud-btns button img.ic { width: 34px; height: 34px; display: block; pointer-events: none; }
+.hud-btns button.off img.ic { filter: grayscale(1); opacity: .45; }
+.chip .ava img.ic { width: 28px; height: 28px; display: block; }
 .guide { position: absolute; top: calc(62px + var(--sat)); left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: 8px; padding: 6px 14px; border-radius: 99px; background: rgba(74, 44, 26, .82); color: #fff; font-size: 13px; font-weight: 700; white-space: nowrap; max-width: calc(100vw - 20px); }
 .guide .arrow { color: var(--gold-l); display: inline-block; transition: transform .15s; } .guide .dist { color: var(--gold-l); font-weight: 500; }
 .guide .txt { overflow: hidden; text-overflow: ellipsis; }

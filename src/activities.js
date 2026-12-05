@@ -1,6 +1,7 @@
 // 各項信仰體驗：參拜、擲筊、求籤、念佛、誦經、點燈、朝聖護照、交通選擇…
 import { h } from './ui.js';
 import { LOTS, LAMPS, WISHES, TEMPLES, LOOKS } from './data.js';
+import { outfits } from './models.js';
 
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const fmtDate = (ts) => { const d = new Date(ts); return `${d.getFullYear()}/${d.getMonth() + 1}/${d.getDate()}`; };
@@ -137,8 +138,16 @@ export function setupCreator(g, onChange, onDone) {
   const row = (label, key, items, swatch) => {
     const r = h('div', { class: 'row' }, items.map((v, i) => h('button', { class: (swatch ? 'sw' : 'pill') + (p.look[key] === i ? ' on' : ''), style: swatch ? `background:${v}` : '', 'aria-label': swatch ? `${label} ${i + 1}` : v,
       on: { click: (e) => { p.look[key] = i; r.querySelectorAll('button').forEach((b) => b.classList.remove('on')); e.currentTarget.classList.add('on'); g.sound.tick(); onChange(); } } }, swatch ? '' : v)));
-    root.append(h('div', { class: 'opt' }, h('span', {}, label), r));
+    const el = h('div', { class: 'opt' }, h('span', {}, label), r); root.append(el); return el;
   };
-  row('膚色', 'skin', LOOKS.skin, true); row('髮型', 'hair', LOOKS.hair, false); row('髮色', 'hairColor', LOOKS.hairColor, true); row('衣服', 'top', LOOKS.top, true); row('帽子', 'hat', LOOKS.hat, false);
+  row('膚色', 'skin', LOOKS.skin, true); row('髮型', 'hair', LOOKS.hair, false); row('髮色', 'hairColor', LOOKS.hairColor, true);
+  root.onclick = null;
+  if (outfits() > 1) {
+    row('服裝', 'outfit', LOOKS.outfit.slice(0, outfits()), false);
+    // 只有朝聖帽T可以換顏色，選其他服裝時把這一列收起來
+    const top = row('帽T顏色', 'top', LOOKS.top, true), sync = () => { top.style.display = p.look.outfit ? 'none' : ''; };
+    sync(); root.onclick = sync;
+  } else row('衣服', 'top', LOOKS.top, true);
+  row('帽子', 'hat', LOOKS.hat, false);
   document.getElementById('cr-ok').onclick = () => { p.name = name.value.replace(/[<>]/g, '').trim().slice(0, 12) || '信眾' + (100 + Math.floor(Math.random() * 900)); g.sound.chime(); onDone(); };
 }
