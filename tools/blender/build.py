@@ -16,6 +16,7 @@ argv = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else []
 ONLY = set(argv[argv.index('--only') + 1].split(',')) if '--only' in argv else None
 RENDER = '--render' in argv
 EXPORT = '--no-export' not in argv
+PLAYER_MESH = argv[argv.index('--player-mesh') + 1] if '--player-mesh' in argv else None   # Tripo 玩家模型：改綁到信眾骨架，輸出 pilgrim_tripo.glb
 os.makedirs(OUT, exist_ok=True); os.makedirs(PREV, exist_ok=True)
 MANIFEST_PATH = os.path.join(OUT, 'manifest.json')
 manifest = json.load(open(MANIFEST_PATH)) if os.path.exists(MANIFEST_PATH) else {}
@@ -154,40 +155,68 @@ def build_pilgrim():
     for s, sd in P.SIDES:
         J[f'arm_{sd}'] = ((s * 0.245, 0, 0.765), 'spine'); J[f'fore_{sd}'] = ((s * 0.315, 0, 0.615), f'arm_{sd}'); J[f'hand_{sd}'] = ((s * 0.355, -0.01, 0.475), f'fore_{sd}')
         J[f'leg_{sd}'] = ((s * 0.105, 0, 0.40), 'hips'); J[f'shin_{sd}'] = ((s * 0.105, 0, 0.23), f'leg_{sd}')
+    tp = None
+    if PLAYER_MESH:
+        from tripo_player import TripoPlayer
+        tp = TripoPlayer(PLAYER_MESH); tp.fit(J)
     rig = S.Rig('pilgrim', J)
     mat = S.make_material('pilgrim_mat', pal)
     V = lambda k: rig.pos(k)
 
-    g = S.Geo(pal)
-    # 軀幹（連帽上衣）
-    g.ell((0, 0, 0.635), (0.215, 0.18, 0.25), 'top', 'spine', seg=(20, 14), deform=P.bean)
-    g.torus((0, 0, 0.475), 0.192, 0.02, 'gold', 'spine', nu=22, nv=6, sy=0.84)
-    g.ell((0, 0.10, 0.83), (0.18, 0.12, 0.085), 'top', 'spine', seg=(12, 8))                # 帽兜
-    g.torus((0, 0, 0.855), 0.125, 0.026, 'top2', 'spine', nu=16, nv=6)
-    for s, _ in P.SIDES:                                                                      # 帽繩
-        g.tube([(s * 0.05, -0.15, 0.84), (s * 0.06, -0.19, 0.72)], 0.012, 'gold', 'spine', nv=5)
-    g.ell((0, -0.185, 0.66), (0.05, 0.02, 0.065), 'red', 'spine', sq=0.55, seg=(8, 6))        # 平安符
-    g.ell((0, -0.203, 0.665), (0.028, 0.008, 0.028), 'gold', 'spine', seg=(8, 4))
-    g.ell((0, 0, 0.40), (0.19, 0.16, 0.10), 'pants', 'hips', seg=(16, 10))                    # 臀
-    for s, sd in P.SIDES:
-        g.cap(V(f'arm_{sd}'), V(f'fore_{sd}'), 0.075, 0.07, 'top', f'arm_{sd}', nu=10, h=3)
-        w = V(f'hand_{sd}'); d = (w - V(f'fore_{sd}')).normalized()
-        g.cap(V(f'fore_{sd}'), w - d * 0.01, 0.07, 0.078, 'top', f'fore_{sd}', nu=10, h=3)
-        g.tube(P.ring_pts(w, d, 0.076, 14), 0.014, 'gold', f'fore_{sd}', nv=5, closed=True)
-        g.ell(w + Vector((0, 0, -0.065)), (0.068, 0.07, 0.075), 'skin', f'hand_{sd}', seg=(12, 10))
-        g.ell(w + Vector((-s * 0.035, -0.05, -0.045)), 0.03, 'skin', f'hand_{sd}', seg=(8, 6))
-        g.cap(V(f'leg_{sd}'), V(f'shin_{sd}'), 0.095, 0.09, 'pants', f'leg_{sd}', nu=10, h=3)
-        g.cap(V(f'shin_{sd}'), (s * 0.105, 0, 0.10), 0.09, 0.095, 'pants', f'shin_{sd}', nu=10, h=3)
-        g.tube([(s * 0.20, 0, 0.36), (s * 0.20, 0, 0.12)], 0.011, 'gold', f'shin_{sd}', nv=5)
-        g.ell((s * 0.105, -0.035, 0.065), (0.10, 0.155, 0.068), 'shoe', f'shin_{sd}', seg=(14, 10))
-        g.ell((s * 0.105, -0.035, 0.022), (0.105, 0.16, 0.024), 'sole', f'shin_{sd}', seg=(14, 6))
-    c = P.Ctx(g, (0, -0.005, 1.16), (0.40, 0.36, 0.345))
-    P.face(c, dict(eyes='round', brows='bold', mouth='smile'))
-    objs = [g.build('body', mat, rig.ob)]
-    for i in range(PILGRIM['hair_styles']):
-        gh = S.Geo(pal); P.pilgrim_hair(P.Ctx(gh, c.hc, c.hr), i); objs.append(gh.build(f'hair_{i}', mat, rig.ob))
-    for i in range(1, PILGRIM['hats']):
-        gh = S.Geo(pal); P.pilgrim_hat(P.Ctx(gh, c.hc, c.hr), i); objs.append(gh.build(f'hat_{i}', mat, rig.ob))
+    if tp:
+        # 基準模型（短髮＋朝聖帽T）拆成 hair_0／body_0；其他髮型只取頭、其他服裝只取身體；帽子另外掛在頭上
+        tp.bind(rig)
+        src = os.path.dirname(os.path.abspath(PLAYER_MESH))
+        neck = tp.neck
+        hv = [v.co for v in tp.ob.data.vertices if v.co.z > neck + 0.42]            # 耳朵以上的頭殼
+        skull = max(abs(c.x) for c in hv) * 2; back = max(c.y for c in hv); front = min(c.y for c in hv)
+        objs = tp.split(rig, head='hair_0', body='body_0')
+        for kind, part in (('hair', 'hair'), ('outfit', 'body')):
+            for i in range(1, 5):
+                f = os.path.join(src, f'player_{kind}{i}.glb')
+                if not os.path.exists(f): continue
+                v = TripoPlayer(f, tris=14000, tex=768 if kind == 'hair' else 512, neck_ref=neck); v.adopt(tp); v.bind(rig)
+                objs += v.split(rig, head=f'hair_{i}' if kind == 'hair' else None, body=f'body_{i}' if kind == 'outfit' else None)
+        hats = 0
+        for i, (nm, wk, zk, sq) in enumerate((('douli', 1.5, 0.67, 0.85), ('cap', 1.1, 0.5, 0.6)), 1):
+            f = os.path.join(src, nm + '.glb')
+            if not os.path.exists(f): continue
+            w = skull * wk
+            # 斗笠置中在頭頂；進香帽後緣對齊後腦勺、帽簷朝前
+            y = back + (w / 2 - (back - front) / 2 if nm == 'douli' else 0.03)
+            objs.append(TripoPlayer.hat(rig, f, f'hat_{i}', w, neck + (1.505 - neck) * zk, y=y, squash=sq, tris=1500 if nm == 'douli' else 2000)); hats = i
+        print('TRIPO_PLAYER parts', [o.name for o in objs], 'skull %.3f' % skull)
+    else:
+        g = S.Geo(pal)
+        # 軀幹（連帽上衣）
+        g.ell((0, 0, 0.635), (0.215, 0.18, 0.25), 'top', 'spine', seg=(20, 14), deform=P.bean)
+        g.torus((0, 0, 0.475), 0.192, 0.02, 'gold', 'spine', nu=22, nv=6, sy=0.84)
+        g.ell((0, 0.10, 0.83), (0.18, 0.12, 0.085), 'top', 'spine', seg=(12, 8))                # 帽兜
+        g.torus((0, 0, 0.855), 0.125, 0.026, 'top2', 'spine', nu=16, nv=6)
+        for s, _ in P.SIDES:                                                                      # 帽繩
+            g.tube([(s * 0.05, -0.15, 0.84), (s * 0.06, -0.19, 0.72)], 0.012, 'gold', 'spine', nv=5)
+        g.ell((0, -0.185, 0.66), (0.05, 0.02, 0.065), 'red', 'spine', sq=0.55, seg=(8, 6))        # 平安符
+        g.ell((0, -0.203, 0.665), (0.028, 0.008, 0.028), 'gold', 'spine', seg=(8, 4))
+        g.ell((0, 0, 0.40), (0.19, 0.16, 0.10), 'pants', 'hips', seg=(16, 10))                    # 臀
+        for s, sd in P.SIDES:
+            g.cap(V(f'arm_{sd}'), V(f'fore_{sd}'), 0.075, 0.07, 'top', f'arm_{sd}', nu=10, h=3)
+            w = V(f'hand_{sd}'); d = (w - V(f'fore_{sd}')).normalized()
+            g.cap(V(f'fore_{sd}'), w - d * 0.01, 0.07, 0.078, 'top', f'fore_{sd}', nu=10, h=3)
+            g.tube(P.ring_pts(w, d, 0.076, 14), 0.014, 'gold', f'fore_{sd}', nv=5, closed=True)
+            g.ell(w + Vector((0, 0, -0.065)), (0.068, 0.07, 0.075), 'skin', f'hand_{sd}', seg=(12, 10))
+            g.ell(w + Vector((-s * 0.035, -0.05, -0.045)), 0.03, 'skin', f'hand_{sd}', seg=(8, 6))
+            g.cap(V(f'leg_{sd}'), V(f'shin_{sd}'), 0.095, 0.09, 'pants', f'leg_{sd}', nu=10, h=3)
+            g.cap(V(f'shin_{sd}'), (s * 0.105, 0, 0.10), 0.09, 0.095, 'pants', f'shin_{sd}', nu=10, h=3)
+            g.tube([(s * 0.20, 0, 0.36), (s * 0.20, 0, 0.12)], 0.011, 'gold', f'shin_{sd}', nv=5)
+            g.ell((s * 0.105, -0.035, 0.065), (0.10, 0.155, 0.068), 'shoe', f'shin_{sd}', seg=(14, 10))
+            g.ell((s * 0.105, -0.035, 0.022), (0.105, 0.16, 0.024), 'sole', f'shin_{sd}', seg=(14, 6))
+        c = P.Ctx(g, (0, -0.005, 1.16), (0.40, 0.36, 0.345))
+        P.face(c, dict(eyes='round', brows='bold', mouth='smile'))
+        objs = [g.build('body', mat, rig.ob)]
+        for i in range(PILGRIM['hair_styles']):
+            gh = S.Geo(pal); P.pilgrim_hair(P.Ctx(gh, c.hc, c.hr), i); objs.append(gh.build(f'hair_{i}', mat, rig.ob))
+        for i in range(1, PILGRIM['hats']):
+            gh = S.Geo(pal); P.pilgrim_hat(P.Ctx(gh, c.hc, c.hr), i); objs.append(gh.build(f'hat_{i}', mat, rig.ob))
 
     # ── 動作 ──
     SP = V('spine')
@@ -344,6 +373,25 @@ def build_pilgrim():
         rig.ob.animation_data.nla_tracks  # 預覽：放一個動作姿勢
     PZ = [(30, 'walk', 0), (30, 'walk', 4), (30, 'pray', 0), (60, 'bow', 12), (40, 'kneel', 0), (60, 'kowtow', 22), (40, 'throw', 14), (40, 'throw', 29),
           (30, 'shake', 3), (30, 'knock', 5), (30, 'offer', 18), (30, 'wash', 0), (20, 'wave', 6), (30, 'sit', 0), (30, 'wake', 24)]
+    if tp:
+        if EXPORT:
+            tp.export(os.path.join(OUT, 'pilgrim_tripo.glb'), rig, objs)
+        names = [o.name for o in objs]
+        manifest['pilgrim_tripo'] = {'type': 'pilgrim', 'actions': rig.actions, 'hair': sum(n.startswith('hair_') for n in names),
+                                     'outfits': sum(n.startswith('body_') for n in names), 'hats': sum(n.startswith('hat_') for n in names), 'source': 'tripo-h3.5'}
+        if RENDER:
+            S.setup_studio(sc)
+            def show(hair, body, hat=0):
+                for o in objs: o.hide_render = o.name not in (f'hair_{hair}', f'body_{body}', f'hat_{hat}')
+            nh, nb = manifest['pilgrim_tripo']['hair'], manifest['pilgrim_tripo']['outfits']
+            looks = [(i % nh, (i + 1) % nb if nb > 1 else 0, 0) for i in range(max(nh, nb))] + [(h % nh, 0, h) for h in range(1, manifest['pilgrim_tripo']['hats'] + 1)]
+            for i, lk in enumerate(looks):   # 每種髮型換一種服裝（刻意錯開，檢查混搭的接縫），再加戴帽子的樣子，各算三面
+                show(*lk)
+                S.render_views(sc, os.path.join(PREV, f'pilgrim_tripo_look{i}'), target=(0, 0, 0.8), dist=4.4, rig=rig)
+            show(0, 0)
+            for i in range(0, len(PZ), 5):
+                S.render_views(sc, os.path.join(PREV, f'pilgrim_tripo_pose{i // 5}'), target=(0, 0, 0.8), dist=4.4, views=PZ[i:i + 5], rig=rig)
+        return rig, objs
     finish('pilgrim', sc, objs, rig, target=(0, 0, 0.8), dist=4.4, poses=PZ,
            extra={'type': 'pilgrim', 'palette': pal.manifest(), 'actions': rig.actions, 'hair': PILGRIM['hair_styles'], 'hats': PILGRIM['hats']})
     return rig, objs

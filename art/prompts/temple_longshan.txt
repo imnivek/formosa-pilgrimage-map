@@ -1,0 +1,14 @@
+Generate one image with your image generation tool and save it as ./art/concept/temple_longshan.png (aspect 3:2 landscape).
+REFERENCE IMAGES: image 1 is the original STYLE reference only (do NOT copy its character, pose, TV, game controller, text or layout). The other attached images are finished sheets from THIS SAME series: match their rendering, glazed material, gold bevel edging, colour palette, lighting and background exactly, so the new image looks like it belongs to the same blind-box set. Do not copy their characters or costumes.
+Layout: one single diorama filling the frame.
+Subject: a whole traditional Taiwanese temple complex in the layout of Lungshan Temple in Wanhua, Taipei, as a cute toy playset, front (south) at the bottom of the image: a four-column stone entrance gateway with three small orange roofs; a stone-paved forecourt with a small rock-and-waterfall pool on the right side and a koi pond on the left; a front hall with three bays and a double-eaved orange roof, flanked by two smaller side gate halls; a square courtyard behind it with one large bronze incense burner in the centre; in the middle of the courtyard the tall MAIN HALL on a high stone platform with a double-eaved orange roof and green ridge dragons, the largest building; long side wings on the left and right of the courtyard, each with a small hexagonal two-tier tower (bell tower and drum tower); a long rear hall across the back with three roofs. Strings of red and yellow lanterns across the forecourt; a few round green trees and flower pots.
+STYLE (keep identical for the whole series):
+Collectible designer vinyl art-toy / blind-box line, rendered in 3D (Cinema4D + Octane look), soft studio lighting, clean pale grey-white seamless background.
+This is a toy diorama / playset from the SAME toy line as the reference figures: a miniature world built at the figures' scale.
+Camera: isometric-style three-quarter view from above (about 35 degrees), the whole playset visible with generous margin, nothing cropped. The playset sits on one thick base slab with rounded corners.
+Form: every building and object is chunky, rounded and slightly inflated, with softened corners and simplified detail; no thin fragile parts; no realistic wear or texture.
+Material: glossy glazed-ceramic / vinyl surfaces; polished gold metal parts; roof ridges, eaves, platforms and colour blocks edged with a thin polished gold bevel; the cloud-swirl (ruyi) is the ONLY ornament motif.
+Palette: ivory white and warm pale stone as the base (about half), vermilion red columns and doors, warm orange glazed roof tiles, jade teal green accents, polished gold. Flat clean colours, no gradients.
+No people and no figures in the scene unless stated.
+Absolutely no text, no letters, no Chinese characters, no numbers, no logos, no watermark, no frame, no labels, no captions.
+After saving, print the path and pixel size.

@@ -963,5 +963,227 @@
   "name": "紫陽夫子",
   "height": 3.42,
   "source": "tripo-h3.5"
+ },
+ "pilgrim_tripo": {
+  "type": "pilgrim",
+  "actions": [
+   "idle",
+   "walk",
+   "pray",
+   "bow",
+   "kneel_in",
+   "kneel",
+   "kowtow",
+   "kneel_out",
+   "throw",
+   "shake",
+   "knock",
+   "offer",
+   "wash",
+   "wave",
+   "sit",
+   "wake"
+  ],
+  "hair": 5,
+  "outfits": 5,
+  "hats": 2,
+  "source": "tripo-h3.5"
+ },
+ "props_tripo": {
+  "type": "props",
+  "items": [
+   "bwei",
+   "lot_tube",
+   "cushion",
+   "zafu",
+   "muyu",
+   "qing",
+   "mallet",
+   "beads",
+   "lamp",
+   "lotus_lamp"
+  ],
+  "source": "tripo-h3.5"
+ },
+ "kit_tripo": {
+  "type": "kit",
+  "items": {
+   "burner": [
+    0.822,
+    1.0,
+    0.648
+   ],
+   "offering_table": [
+    1.0,
+    0.812,
+    0.507
+   ],
+   "lantern": [
+    0.663,
+    1.0,
+    0.635
+   ],
+   "bell": [
+    1.0,
+    0.927,
+    0.472
+   ],
+   "drum": [
+    0.769,
+    1.0,
+    0.716
+   ],
+   "flower_pot": [
+    1.0,
+    0.969,
+    0.722
+   ],
+   "cabinet": [
+    0.903,
+    1.0,
+    0.466
+   ],
+   "stone_lion": [
+    0.63,
+    1.0,
+    0.585
+   ],
+   "dragon_column": [
+    0.581,
+    1.0,
+    0.533
+   ],
+   "ridge_dragons": [
+    1.0,
+    0.457,
+    0.236
+   ],
+   "balustrade": [
+    1.0,
+    0.643,
+    0.307
+   ],
+   "tree": [
+    1.0,
+    0.889,
+    0.416
+   ],
+   "map_temple": [
+    0.992,
+    1.0,
+    0.881
+   ],
+   "mountain": [
+    1.0,
+    0.668,
+    0.798
+   ],
+   "snow_mountain": [
+    1.0,
+    0.868,
+    0.891
+   ],
+   "tree_cluster": [
+    1.0,
+    0.951,
+    0.931
+   ],
+   "cloud": [
+    1.0,
+    0.749,
+    0.633
+   ],
+   "station": [
+    1.0,
+    0.774,
+    0.946
+   ],
+   "bus": [
+    0.569,
+    0.66,
+    1.0
+   ],
+   "train": [
+    0.454,
+    0.598,
+    1.0
+   ],
+   "hsr": [
+    0.49,
+    0.535,
+    1.0
+   ],
+   "plane": [
+    1.0,
+    0.503,
+    0.886
+   ],
+   "islet": [
+    1.0,
+    0.884,
+    0.991
+   ],
+   "pine": [
+    1.0,
+    0.944,
+    0.557
+   ],
+   "altar_table": [
+    1.0,
+    0.968,
+    0.545
+   ],
+   "shelf": [
+    1.0,
+    0.854,
+    0.563
+   ],
+   "desk": [
+    1.0,
+    0.776,
+    0.708
+   ],
+   "bed": [
+    0.981,
+    0.383,
+    1.0
+   ],
+   "tea_table": [
+    1.0,
+    0.801,
+    0.727
+   ],
+   "stone_lantern": [
+    0.776,
+    1.0,
+    0.767
+   ],
+   "bamboo": [
+    0.922,
+    1.0,
+    0.778
+   ],
+   "gate": [
+    1.0,
+    0.995,
+    0.476
+   ],
+   "stepping_stone": [
+    1.0,
+    0.227,
+    0.999
+   ],
+   "douli": [
+    1.0,
+    0.542,
+    0.997
+   ],
+   "cap": [
+    0.86,
+    0.822,
+    1.0
+   ]
+  },
+  "source": "tripo-h3.5"
  }
 }

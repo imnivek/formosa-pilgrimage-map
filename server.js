@@ -77,7 +77,7 @@ wss.on('connection', (ws) => {
       case 'hello': {
         p.pid = clean(m.pid, 40); p.name = clean(m.name, 12) || '信眾';
         const l = m.look || {};
-        p.look = { skin: num(l.skin, 0, 9) | 0, hair: num(l.hair, 0, 9) | 0, hairColor: num(l.hairColor, 0, 9) | 0, top: num(l.top, 0, 9) | 0, hat: num(l.hat, 0, 9) | 0 };
+        p.look = { skin: num(l.skin, 0, 9) | 0, hair: num(l.hair, 0, 9) | 0, hairColor: num(l.hairColor, 0, 9) | 0, top: num(l.top, 0, 9) | 0, hat: num(l.hat, 0, 9) | 0, outfit: num(l.outfit, 0, 9) | 0 };
         send(ws, { t: 'welcome', id: p.id, state: publicState(p.pid), online: clients.size });
         broadcast({ t: 'online', n: clients.size });
         if (p.room) broadcast({ t: 'join', p: pub(p) }, p.room, ws);

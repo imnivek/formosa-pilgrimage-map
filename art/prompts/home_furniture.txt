@@ -1,0 +1,14 @@
+Generate one image with your image generation tool and save it as ./art/concept/home_furniture.png (aspect 3:2 landscape).
+REFERENCE IMAGES: image 1 is the original STYLE reference only (do NOT copy its character, pose, TV, game controller, text or layout). The other attached images are finished sheets from THIS SAME series: match their rendering, glazed material, gold bevel edging, colour palette, lighting and background exactly, so the new image looks like it belongs to the same blind-box set. Do not copy their characters or costumes.
+Layout: a furniture chart, twelve separate items in a neat 4 x 3 grid, each shown alone at a three-quarter angle.
+Subject: the furniture of a calm tatami meditation room: (1) a wooden home altar table with gold edging; (2) a small wooden display shelf with three tiers and gold edging, empty; (3) a low wooden writing desk with a red notebook and a blue pen pot holding three pens; (4) a small amber-shaded desk lamp on a gold stand; (5) a futon bed with a soft blue quilt and a white pillow; (6) a low tea table with a round brown teapot and two white cups; (7) a blank ivory hanging scroll with dark wooden rods, completely EMPTY; (8) a paper-screen window panel with a wooden lattice; (9) a grey stone garden lantern with a softly glowing window; (10) a clump of three green bamboo stalks in a low stone ring; (11) a little wooden garden gate with a dark tiled roof; (12) a single pale green tatami mat with a dark green border.
+STYLE (keep identical for the whole series):
+Collectible designer vinyl art-toy / blind-box line, rendered in 3D (Cinema4D + Octane look), soft studio lighting, clean pale grey-white seamless background.
+These are the accessories, props and building pieces that belong to the SAME toy line as the reference figures, at the same toy scale.
+Form: chunky, rounded, slightly inflated toy proportions; softened corners; simplified detail; no thin fragile parts; no realistic wear, dirt or wood grain.
+Material: glossy glazed-ceramic / vinyl surfaces; polished gold metal parts; every colour block edged with a thin polished gold bevel; the cloud-swirl (ruyi) is the ONLY ornament motif, used sparingly.
+Palette: ivory white and warm honey wood as the base, soft blue, pale tatami green, vermilion red accents, polished gold. Flat clean colours, no gradients, no patterns.
+Objects have NO faces (animals and creatures may have the same big round glossy eyes and pink blush as the figures).
+Each item sits on the ground with a soft contact shadow, evenly spaced in a neat grid, generous margin, nothing overlapping, nothing cropped.
+Absolutely no text, no letters, no Chinese characters, no numbers, no logos, no watermark, no frame, no labels, no captions.
+After saving, print the path and pixel size.

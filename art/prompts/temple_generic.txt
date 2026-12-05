@@ -1,0 +1,14 @@
+Generate one image with your image generation tool and save it as ./art/concept/temple_generic.png (aspect 3:2 landscape).
+REFERENCE IMAGES: image 1 is the original STYLE reference only (do NOT copy its character, pose, TV, game controller, text or layout). The other attached images are finished sheets from THIS SAME series: match their rendering, glazed material, gold bevel edging, colour palette, lighting and background exactly, so the new image looks like it belongs to the same blind-box set. Do not copy their characters or costumes.
+Layout: one single diorama filling the frame.
+Subject: a small neighbourhood Taiwanese folk temple as a cute toy playset: one single-eaved hall with an orange swallowtail roof and green ridge dragons, two stone dragon columns in front, open red doors showing a red-and-gold altar niche inside (the niche is EMPTY, no statue); a blank dark-blue plaque with a gold frame over the door; a small stone-paved forecourt with one bronze incense burner in the centre, a red offering table, two strings of red and yellow lanterns on red poles, low brick-red side walls, two round green trees and two flower pots.
+STYLE (keep identical for the whole series):
+Collectible designer vinyl art-toy / blind-box line, rendered in 3D (Cinema4D + Octane look), soft studio lighting, clean pale grey-white seamless background.
+This is a toy diorama / playset from the SAME toy line as the reference figures: a miniature world built at the figures' scale.
+Camera: isometric-style three-quarter view from above (about 35 degrees), the whole playset visible with generous margin, nothing cropped. The playset sits on one thick base slab with rounded corners.
+Form: every building and object is chunky, rounded and slightly inflated, with softened corners and simplified detail; no thin fragile parts; no realistic wear or texture.
+Material: glossy glazed-ceramic / vinyl surfaces; polished gold metal parts; roof ridges, eaves, platforms and colour blocks edged with a thin polished gold bevel; the cloud-swirl (ruyi) is the ONLY ornament motif.
+Palette: ivory white and warm pale stone as the base (about half), vermilion red columns and doors, warm orange glazed roof tiles, jade teal green accents, polished gold. Flat clean colours, no gradients.
+No people and no figures in the scene unless stated.
+Absolutely no text, no letters, no Chinese characters, no numbers, no logos, no watermark, no frame, no labels, no captions.
+After saving, print the path and pixel size.

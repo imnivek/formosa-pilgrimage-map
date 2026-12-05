@@ -143,5 +143,6 @@ export const LOOKS = {
   hairColor: ['#2b2420', '#5a3a22', '#8a5a2b', '#c9c2bb', '#b0477a'],
   top: ['#d94a3d', '#f2a33a', '#4c9fd8', '#58b56b', '#8b6fd1', '#f08fb0', '#f4f0e6', '#3d4a5c'],
   hat: ['無', '斗笠', '進香帽'],
+  outfit: ['朝聖帽T', '進香背心', '居士服', '轎班服', '唐裝'],   // 新畫風才有；衣服顏色只對朝聖帽T有效
 };
-export const DEFAULT_LOOK = { skin: 0, hair: 0, hairColor: 0, top: 0, hat: 0 };
+export const DEFAULT_LOOK = { skin: 0, hair: 0, hairColor: 0, top: 0, hat: 0, outfit: 0 };

@@ -1,0 +1,14 @@
+Generate one image with your image generation tool and save it as ./art/concept/temple_hall.png (aspect 3:2 landscape).
+REFERENCE IMAGES: image 1 is the original STYLE reference only (do NOT copy its character, pose, TV, game controller, text or layout). The other attached images are finished sheets from THIS SAME series: match their rendering, glazed material, gold bevel edging, colour palette, lighting and background exactly, so the new image looks like it belongs to the same blind-box set. Do not copy their characters or costumes.
+Layout: two views of the SAME single building side by side on one plain background: LEFT a straight front elevation view, RIGHT a three-quarter view from slightly above. Whole building visible in both, generous margin, nothing cropped.
+Subject: the main hall of a traditional Taiwanese (Minnan / Hokkien style) temple as a cute chunky toy building: a raised ivory stone platform with a short flight of front steps and low stone balustrades; a row of round vermilion-red columns, the two centre front columns are grey stone dragon columns with a simplified dragon coiling around each; vermilion walls with a pale stone base course; three pairs of red doors with gold studs, the centre doors open; a blank dark-blue name plaque with a gold frame above the centre door (the plaque is EMPTY, no writing); a double-eaved hip-and-gable roof of warm orange glazed tiles with strongly upturned swallowtail ridge ends; on the main ridge two small green ceramic dragons facing a little gold-and-red pagoda in the middle; round red lanterns hanging under the eaves.
+STYLE (keep identical for the whole series):
+Collectible designer vinyl art-toy / blind-box line, rendered in 3D (Cinema4D + Octane look), soft studio lighting, clean pale grey-white seamless background.
+This is a toy diorama / playset from the SAME toy line as the reference figures: a miniature world built at the figures' scale.
+Camera: as described in the layout. The building stands on its own platform; no extra scenery.
+Form: every building and object is chunky, rounded and slightly inflated, with softened corners and simplified detail; no thin fragile parts; no realistic wear or texture.
+Material: glossy glazed-ceramic / vinyl surfaces; polished gold metal parts; roof ridges, eaves, platforms and colour blocks edged with a thin polished gold bevel; the cloud-swirl (ruyi) is the ONLY ornament motif.
+Palette: ivory white and warm pale stone as the base (about half), vermilion red columns and doors, warm orange glazed roof tiles, jade teal green accents, polished gold. Flat clean colours, no gradients.
+No people and no figures in the scene unless stated.
+Absolutely no text, no letters, no Chinese characters, no numbers, no logos, no watermark, no frame, no labels, no captions.
+After saving, print the path and pixel size.

@@ -1,0 +1,14 @@
+Generate one image with your image generation tool and save it as ./art/concept/props_temple.png (aspect 3:2 landscape).
+REFERENCE IMAGES: image 1 is the original STYLE reference only (do NOT copy its character, pose, TV, game controller, text or layout). The other attached images are finished sheets from THIS SAME series: match their rendering, glazed material, gold bevel edging, colour palette, lighting and background exactly, so the new image looks like it belongs to the same blind-box set. Do not copy their characters or costumes.
+Layout: a prop chart, nine separate items in a neat 3 x 3 grid, each shown alone at a three-quarter angle.
+Subject: the furnishings of a Taiwanese temple: (1) a large three-legged bronze incense burner with a round belly, gold rim and a small hexagonal pavilion roof on four posts; (2) a red offering table with gold edging, carrying two blue-and-white flower vases, a plate of oranges and two red candles with small flames; (3) a round red paper lantern with gold top and bottom caps and a gold tassel; (4) the same lantern in golden yellow; (5) a bronze temple bell hanging in a short red wooden frame; (6) a red temple drum with gold studs on a short red stand; (7) a tall hexagonal blessing-lamp tower: a red column covered in a grid of tiny glowing amber lamp cells, with a gold hexagonal roof; (8) a round ceramic pot of bright flowers; (9) a fortune-slip cabinet: a red-brown chest of many small square drawers, each with a tiny gold knob.
+STYLE (keep identical for the whole series):
+Collectible designer vinyl art-toy / blind-box line, rendered in 3D (Cinema4D + Octane look), soft studio lighting, clean pale grey-white seamless background.
+These are the accessories, props and building pieces that belong to the SAME toy line as the reference figures, at the same toy scale.
+Form: chunky, rounded, slightly inflated toy proportions; softened corners; simplified detail; no thin fragile parts; no realistic wear, dirt or wood grain.
+Material: glossy glazed-ceramic / vinyl surfaces; polished gold metal parts; every colour block edged with a thin polished gold bevel; the cloud-swirl (ruyi) is the ONLY ornament motif, used sparingly.
+Palette: ivory white as the base, vermilion red, warm orange, jade teal green, deep navy as the dark colour, polished gold. Flat clean colours, no gradients, no patterns.
+Objects have NO faces (animals and creatures may have the same big round glossy eyes and pink blush as the figures).
+Each item sits on the ground with a soft contact shadow, evenly spaced in a neat grid, generous margin, nothing overlapping, nothing cropped.
+Absolutely no text, no letters, no Chinese characters, no numbers, no logos, no watermark, no frame, no labels, no captions.
+After saving, print the path and pixel size.

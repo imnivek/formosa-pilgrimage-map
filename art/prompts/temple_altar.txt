@@ -1,0 +1,14 @@
+Generate one image with your image generation tool and save it as ./art/concept/temple_altar.png (aspect 3:2 landscape).
+REFERENCE IMAGES: image 1 is the original STYLE reference only (do NOT copy its character, pose, TV, game controller, text or layout). The other attached images are finished sheets from THIS SAME series: match their rendering, glazed material, gold bevel edging, colour palette, lighting and background exactly, so the new image looks like it belongs to the same blind-box set. Do not copy their characters or costumes.
+Layout: one single diorama filling the frame, seen from the front and slightly above, like looking into an open-fronted room box.
+Subject: the interior of a Taiwanese temple hall as a cute toy room box with the front wall removed: vermilion walls, two red columns; at the back a wide red altar platform with a gold front rail and a gold-framed altar niche with a small orange canopy roof (the niche and the platform are EMPTY, no statues); three small blank dark-red name tablets with gold frames along the front of the platform (EMPTY, no writing); in front a red offering table with flower vases, a plate of oranges and two red candles; a red kneeling cushion on the ivory stone floor in front of the table; two round red lanterns hanging from the ceiling beam; the ceiling beam painted in a simple band of red, teal and gold blocks.
+STYLE (keep identical for the whole series):
+Collectible designer vinyl art-toy / blind-box line, rendered in 3D (Cinema4D + Octane look), soft studio lighting, clean pale grey-white seamless background.
+This is a toy diorama / playset from the SAME toy line as the reference figures: a miniature world built at the figures' scale.
+Camera: isometric-style three-quarter view from above (about 35 degrees), the whole playset visible with generous margin, nothing cropped. The playset sits on one thick base slab with rounded corners.
+Form: every building and object is chunky, rounded and slightly inflated, with softened corners and simplified detail; no thin fragile parts; no realistic wear or texture.
+Material: glossy glazed-ceramic / vinyl surfaces; polished gold metal parts; roof ridges, eaves, platforms and colour blocks edged with a thin polished gold bevel; the cloud-swirl (ruyi) is the ONLY ornament motif.
+Palette: ivory white and warm pale stone as the base (about half), vermilion red columns and doors, warm orange glazed roof tiles, jade teal green accents, polished gold. Flat clean colours, no gradients.
+No people and no figures in the scene unless stated.
+Absolutely no text, no letters, no Chinese characters, no numbers, no logos, no watermark, no frame, no labels, no captions.
+After saving, print the path and pixel size.

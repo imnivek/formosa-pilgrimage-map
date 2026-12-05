@@ -4,7 +4,7 @@
 // 標「※假設」者為查不到實測或確切位置、由我自行安排的部分。
 import * as THREE from 'three';
 import { mat, glow, texMat, texGlow, box, cyl, ball, add, plaque, mergeStatic, makeFadeable, canvasTex, C } from '../gfx.js';
-import { hall, hipRoof, swallowRidge, hexRoof, lantern, lanternRow, burner, offeringTable, tree, pot, bell, drum, lampTower, slabMat, friezeMat, doorMat, brickMat, column } from '../arch.js';
+import { hall, hipRoof, swallowRidge, hexRoof, lantern, lanternRow, burner, offeringTable, tree, pot, bell, drum, lampTower, slabMat, friezeMat, doorMat, brickMat, column, stoneLion, cabinet, balustrade } from '../arch.js';
 import { buildDeity, buildMini } from '../deity.js';
 import { prop } from '../models.js';
 
@@ -122,8 +122,8 @@ export function buildLongshan() {
   }
   for (const s of [-1, 1]) {
     // 石獅與燈籠串
-    const g = new THREE.Group(), st = C.stone();
-    add(g, box(1.1, 0.7, 1.5, C.stoneDark(), 0, 0.35, 0), ball(0.5, st, 0, 1.15, -0.1, 1, 1, 1.2, 10), ball(0.42, st, 0, 1.75, 0.3, 1, 1, 1, 10), ball(0.14, st, -0.25, 2.1, 0.2), ball(0.14, st, 0.25, 2.1, 0.2),
+    const st = C.stone(), g = stoneLion(2.3) || new THREE.Group();
+    if (!g.children.length) add(g, box(1.1, 0.7, 1.5, C.stoneDark(), 0, 0.35, 0), ball(0.5, st, 0, 1.15, -0.1, 1, 1, 1.2, 10), ball(0.42, st, 0, 1.75, 0.3, 1, 1, 1, 10), ball(0.14, st, -0.25, 2.1, 0.2), ball(0.14, st, 0.25, 2.1, 0.2),
       cyl(0.12, 0.14, 0.7, st, -0.25, 1.0, 0.45, 6), cyl(0.12, 0.14, 0.7, st, 0.25, 1.0, 0.45, 6), ball(0.2, mat(0xd9463a), 0.28 * s, 0.85, 0.75));
     put(g, 5.2 * s, 0, 39.4); Ci(5.2 * s, 39.4, 0.9);
     for (const lx of [9.5, 3.4]) { S.add(cyl(0.07, 0.09, 5.6, C.redDark(), lx * s, 2.8, 53, 6)); S.add(cyl(0.07, 0.09, 5.6, C.redDark(), lx * s, 2.8, 40.6, 6)); }
@@ -180,6 +180,7 @@ export function buildLongshan() {
     for (const s of [-1, 1]) for (let i = 0; i < 5; i++) S.add(box(3.6, 0.2, 0.36, stone, 3.25 * s, 0.9 - i * 0.2, 15.18 + i * 0.36));
     // 台基邊緣：欄杆與碰撞（只在兩側踏階開口）
     const rail = (x0, z0, x1, z1) => {
+      if (balustrade(S, x0, z0, x1, z1, by)) return;
       const len = Math.hypot(x1 - x0, z1 - z0), r = box(len, 0.14, 0.18, stone, (x0 + x1) / 2, by + 0.75, (z0 + z1) / 2); r.rotation.y = Math.atan2(-(z1 - z0), x1 - x0); S.add(r);
       const n = Math.max(1, Math.round(len / 1.9));
       for (let i = 0; i <= n; i++) { const t = i / n; S.add(box(0.24, 0.9, 0.24, stone, x0 + (x1 - x0) * t, by + 0.45, z0 + (z1 - z0) * t)); S.add(ball(0.16, C.stoneDark(), x0 + (x1 - x0) * t, by + 1.0, z0 + (z1 - z0) * t, 1, 1, 1, 6)); }
@@ -248,7 +249,9 @@ export function buildLongshan() {
       g.fillStyle = '#6b4226'; g.fillRect(0, 0, w, h); g.strokeStyle = '#3a2414'; g.lineWidth = 2;
       for (let y = 0; y < 10; y++) for (let x = 0; x < 5; x++) { g.strokeRect(x * 25.6 + 2, y * 25.6 + 2, 21.6, 21.6); g.fillStyle = '#f2c443'; g.fillRect(x * 25.6 + 11, y * 25.6 + 11, 4, 4); }
     }));
-    S.add(box(0.6, 2.8, 4.8, drawers, -19.7, 1.4, 19.2)); S.add(box(1.1, 1.05, 4.6, C.wood(), -18.3, 0.52, 19.2)); S.add(box(1.3, 0.1, 4.8, mat(0x9c6a42), -18.3, 1.1, 19.2));
+    const cab = [-1, 1].map((k) => cabinet(2.4, 2.8, 0.75));
+    if (cab[0]) cab.forEach((c, i) => put(c, -19.72, 0, 19.2 + (i ? 1.2 : -1.2), Math.PI / 2)); else S.add(box(0.6, 2.8, 4.8, drawers, -19.7, 1.4, 19.2));
+    S.add(box(1.1, 1.05, 4.6, C.wood(), -18.3, 0.52, 19.2)); S.add(box(1.3, 0.1, 4.8, mat(0x9c6a42), -18.3, 1.1, 19.2));
     B(-20.3, -17.7, 16.8, 21.6);
     put(plaque('解籤處', { w: 1.6, h: 0.6, bg: '#7a1f1a' }), -20.1, 3.1, 19.2, Math.PI / 2);
   }
@@ -348,15 +351,15 @@ export function buildLongshan() {
     { id: 'exit', kind: 'exit', title: '山門', sub: '離開廟宇・回到地圖', x: 0, z: 56.6, r: 1.6, info: '走出山門，回到寶島神明地圖。' },
   ];
   const npcs = [
-    { id: 'volunteer', name: '志工阿姨', look: { skin: 1, hair: 1, hairColor: 0, top: 1, hat: 0 }, x: 9.6, z: 41.4, rot: -0.5,
+    { id: 'volunteer', name: '志工阿姨', look: { skin: 1, hair: 1, hairColor: 0, top: 1, hat: 0, outfit: 1 }, x: 9.6, z: 41.4, rot: -0.5,
       lines: ['歡迎來到艋舺龍山寺！從東邊的龍門進、西邊的虎門出，中間三個門平常不開。', '龍山寺從民國 109 年 3 月起就全面不點香囉，雙手合十、誠心默禱就可以。', '順序是：前殿禮三寶佛、正殿拜觀世音菩薩、轉身拜天公，再到後殿聖母殿、文昌殿、關帝殿，東西廂還有華佗廳和月老廳。', '地上金色的光圈就是下一站，跟著走不會迷路！'] },
-    { id: 'keeper', name: '廟公伯', look: { skin: 2, hair: 3, hairColor: 3, top: 7, hat: 0 }, x: -17.2, z: 19.2, rot: Math.PI / 2,
+    { id: 'keeper', name: '廟公伯', look: { skin: 2, hair: 3, hairColor: 3, top: 7, hat: 0, outfit: 4 }, x: -17.2, z: 19.2, rot: Math.PI / 2,
       lines: ['龍山寺是坐北朝南的三進四合院：前殿、正殿、後殿，加上左右護龍，從空中看像一個「回」字。', '整座古蹟都是一層樓，正殿最高，大約十三公尺。鐘樓、鼓樓蓋在護龍屋頂上，平常不開放。', '正殿四面迴廊有二十二根石柱，站在高高的台基上，前面凸出來的平台叫月台。', '抽到籤之後，來我這裡的籤詩櫃拿籤詩；想點光明燈，到對面東邊的護龍。'] },
   ];
   const wanderers = [
-    { name: '進香客', look: { skin: 0, hair: 2, hairColor: 1, top: 2, hat: 2 }, path: [[4, 46], [14.4, 39], [14.4, 30], [3, 27.4, 4], [3.2, 22.5], [3.2, 16.6], [3.2, 12], [1.9, 4.6, 5], [3.2, 12], [3.2, 17.5], [13, 20], [13, -10], [3, -20.4, 4], [-13, -12], [-13, 20], [-14.4, 28], [-14.4, 39], [-5, 46]] },
-    { name: '阿嬤', look: { skin: 1, hair: 1, hairColor: 3, top: 5, hat: 0 }, path: [[-8, 50], [6, 42], [14.4, 38.5], [14.4, 29], [-2.4, 27.4, 6], [-12, 22], [-15.2, 8.6], [-16.5, 8.4, 5], [-13, 20], [-14.4, 28], [-14.4, 39], [-10, 46]] },
-    { name: '小旅人', look: { skin: 2, hair: 4, hairColor: 0, top: 3, hat: 1 }, path: [[13, -6], [13.2, -19.8, 5], [3, -18], [-13.2, -19.8, 5], [-13.4, -12.6, 4], [-13, 4], [-12, 23], [12, 23], [13, 6]] },
+    { name: '進香客', look: { skin: 0, hair: 2, hairColor: 1, top: 2, hat: 2, outfit: 1 }, path: [[4, 46], [14.4, 39], [14.4, 30], [3, 27.4, 4], [3.2, 22.5], [3.2, 16.6], [3.2, 12], [1.9, 4.6, 5], [3.2, 12], [3.2, 17.5], [13, 20], [13, -10], [3, -20.4, 4], [-13, -12], [-13, 20], [-14.4, 28], [-14.4, 39], [-5, 46]] },
+    { name: '阿嬤', look: { skin: 1, hair: 1, hairColor: 3, top: 5, hat: 0, outfit: 2 }, path: [[-8, 50], [6, 42], [14.4, 38.5], [14.4, 29], [-2.4, 27.4, 6], [-12, 22], [-15.2, 8.6], [-16.5, 8.4, 5], [-13, 20], [-14.4, 28], [-14.4, 39], [-10, 46]] },
+    { name: '小旅人', look: { skin: 2, hair: 4, hairColor: 0, top: 3, hat: 1, outfit: 3 }, path: [[13, -6], [13.2, -19.8, 5], [3, -18], [-13.2, -19.8, 5], [-13.4, -12.6, 4], [-13, 4], [-12, 23], [12, 23], [13, 6]] },
   ];
 
   return {

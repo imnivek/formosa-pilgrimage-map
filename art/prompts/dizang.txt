@@ -1,0 +1,13 @@
+Generate one image with your image generation tool and save it as ./art/concept/dizang.png (aspect 3:2 landscape).
+REFERENCE IMAGES: image 1 is the original STYLE reference only (do NOT copy its character, pose, TV, game controller, text or layout). Images 2 and 3 are finished sheets from THIS SAME series (Guanyin, Guan Gong): match their rendering, head-to-body proportion, face construction, glazed material, gold bevel edging, ring halo, lighting, background and three-view layout exactly, so the new figure looks like it came out of the same blind-box set. Do not copy their costumes or attributes.
+Layout: a character design sheet showing the SAME single figure three times side by side on one plain background: front view, three-quarter view, back view. Full figure visible, feet/base included, nothing cropped, generous margin around each figure, figures must not overlap.
+Subject: Ksitigarbha / Dizang Bodhisattva (地藏王菩薩) as a cute serene art-toy: seated cross-legged on a lotus base; five-leaf gold Vairocana crown; small gold dot on the forehead; long earlobes; calm downcast eyes with soft arched brows; golden-saffron robe with a deep red monk's sash over the left shoulder; right hand holds a tall monk's staff topped with gold rings, left hand holds a small glowing pearl in the palm. Accent colour: warm gold-amber; dark colour: deep maroon red.
+STYLE (keep identical for the whole series; the attached image is a STYLE reference only — do NOT copy its character, pose, TV, game controller, text or layout):
+Collectible designer vinyl art-toy / blind-box figure, rendered in 3D (Cinema4D + Octane look), soft studio lighting, clean pale grey-white seamless background.
+Proportions: about 2 heads tall. Oversized wide oval head (wider than tall), tiny bean-shaped body, short chunky limbs, mitten-like hands.
+Face: features placed low on the face; very large round glossy dark-brown eyes with one big white highlight, set wide apart; tiny dot nose; tiny or no mouth; round pink blush discs under the outer corner of each eye; short thick wedge-shaped eyebrows; big round ears set low.
+Costume: traditional clothing simplified into big rounded colour blocks; every block edged with a thin polished gold bevel; one or two cloud-swirl (ruyi) ornaments; glossy glazed-ceramic / vinyl surfaces; polished gold metal parts.
+Palette rule: about 60% ivory white, 20% one main accent colour, 10% one dark colour, 10% polished gold; peach skin.
+Signature: one large thin ring halo behind the head/back (accent colour with a short gold segment).
+Absolutely no text, no letters, no Chinese characters, no logos, no watermark, no frame.
+After saving, print the path and pixel size.

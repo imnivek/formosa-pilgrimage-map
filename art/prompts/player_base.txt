@@ -1,0 +1,13 @@
+Generate one image with your image generation tool and save it as ./art/concept/player_base.png (aspect 3:2 landscape).
+REFERENCE IMAGES: image 1 is the original STYLE reference only (do NOT copy its character, pose, TV, game controller, text or layout). The other attached images are finished sheets from THIS SAME series: match their rendering, glazed material, gold bevel edging, colour palette, lighting and background exactly, so the new image looks like it belongs to the same blind-box set. Do not copy their characters or costumes.
+Layout: a character design sheet showing the SAME single figure three times side by side on one plain background: front view, three-quarter view, back view. Full figure visible, feet included, nothing cropped, generous margin around each figure, figures must not overlap.
+Subject: the default PLAYER character of the game, an ordinary modern Taiwanese temple pilgrim as a cute friendly art-toy, standing relaxed with arms at the sides: short dark-brown hair with a few rounded fringe tufts; vermilion-red hoodie with the hood down at the back, two short gold drawstrings, a small red-and-gold omamori blessing charm hanging on the chest; slate-grey trousers with one thin gold side stripe; ivory sneakers with red soles. Gender-neutral child-like look. Accent colour: vermilion red; dark colour: slate grey.
+STYLE (keep identical for the whole series):
+Collectible designer vinyl art-toy / blind-box line, rendered in 3D (Cinema4D + Octane look), soft studio lighting, clean pale grey-white seamless background.
+Proportions: about 2 heads tall. Oversized wide oval head (wider than tall), tiny bean-shaped body, short chunky limbs, mitten-like hands.
+Face: features placed low on the face; very large round glossy dark-brown eyes with one big white highlight, set wide apart; tiny dot nose; tiny smile or no mouth; round pink blush discs under the outer corner of each eye; short thick wedge-shaped eyebrows; big round ears set low.
+Costume: everyday or traditional clothing simplified into big rounded colour blocks; main hems and cuffs edged with a thin polished gold bevel; at most one small cloud-swirl (ruyi) ornament; glossy glazed-ceramic / vinyl surfaces; polished gold metal parts.
+Palette rule: about 60% ivory white, 20% one main accent colour, 10% one dark colour, 10% polished gold; peach skin.
+These are ORDINARY PEOPLE, not deities: NO halo, no throne, no lotus base, no cloud base. They stand directly on the ground with a soft contact shadow.
+Absolutely no text, no letters, no Chinese characters, no numbers, no logos, no watermark, no frame, no labels, no captions.
+After saving, print the path and pixel size.

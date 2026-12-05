@@ -1,0 +1,13 @@
+Generate one image with your image generation tool and save it as ./art/concept/item_player_outfit1.png (aspect 3:2 landscape).
+REFERENCE IMAGES: image 1 is the original STYLE reference only (do NOT copy its character, pose, TV, game controller, text or layout). The other attached images are approved concept sheets from THIS SAME series. Redraw the items listed below with EXACTLY the same design, colours, material and rendering as they appear in those sheets, only larger and one by one.
+Layout: the SAME single figure TWO times side by side on one plain background: LEFT a straight FRONT view, RIGHT a straight BACK view. Full figure, feet included, nothing cropped, wide gap between the two.
+Subject: Redraw EXACTLY the same character, the same A-pose (arms straight out and about 45 degrees down, clearly away from the body; legs slightly apart), the same proportions, the same camera and the same two-view layout as the attached A-pose sheet. Change ONLY what is described; everything else stays identical. This sheet will be used for image-to-3D conversion: only a very faint soft contact shadow. Change: the outfit becomes the pilgrimage-group outfit (outfit 2 in the attached outfit lineup): bright yellow sleeveless pilgrimage vest over an ivory long-sleeve shirt, navy trousers, a small ivory towel around the neck, ivory sneakers; the small red-and-gold omamori charm stays on the chest. Same face and same short dark-brown hair.
+STYLE (keep identical for the whole series):
+Collectible designer vinyl art-toy / blind-box line, rendered in 3D (Cinema4D + Octane look), soft studio lighting, clean pale grey-white seamless background.
+Proportions: about 2 heads tall. Oversized wide oval head (wider than tall), tiny bean-shaped body, short chunky limbs, mitten-like hands.
+Face: features placed low on the face; very large round glossy dark-brown eyes with one big white highlight, set wide apart; tiny dot nose; tiny smile or no mouth; round pink blush discs under the outer corner of each eye; short thick wedge-shaped eyebrows; big round ears set low.
+Costume: everyday or traditional clothing simplified into big rounded colour blocks; main hems and cuffs edged with a thin polished gold bevel; at most one small cloud-swirl (ruyi) ornament; glossy glazed-ceramic / vinyl surfaces; polished gold metal parts.
+Palette rule: about 60% ivory white, 20% one main accent colour, 10% one dark colour, 10% polished gold; peach skin.
+These are ORDINARY PEOPLE, not deities: NO halo, no throne, no lotus base, no cloud base. They stand directly on the ground with a soft contact shadow.
+Absolutely no text, no letters, no Chinese characters, no numbers, no logos, no watermark, no frame, no labels, no captions.
+After saving, print the path and pixel size.

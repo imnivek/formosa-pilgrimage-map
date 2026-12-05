@@ -1,0 +1,14 @@
+Generate one image with your image generation tool and save it as ./art/concept/map_taiwan.png (aspect 2:3 portrait).
+REFERENCE IMAGES: image 1 is the original STYLE reference only (do NOT copy its character, pose, TV, game controller, text or layout). The other attached images are finished sheets from THIS SAME series: match their rendering, glazed material, gold bevel edging, colour palette, lighting and background exactly, so the new image looks like it belongs to the same blind-box set. Do not copy their characters or costumes.
+Layout: one single diorama filling the frame, seen from above at a steep angle (about 60 degrees), north at the top.
+Subject: a toy relief map of the island of Taiwan (the real sweet-potato leaf shape: long north-south, pointed southern tip, wider in the middle, mountains along the eastern half, flat plains on the west), floating on a glossy aqua-blue sea slab: a pale sand beach rim around the whole coast, bright soft-green land, a chain of chunky rounded green mountains down the centre-east with the tallest ones snow-capped, many tiny round trees; one thin grey railway loop around the island and one orange high-speed-rail line down the west coast with small white round stations; about a dozen tiny cute temple markers (red walls, orange roof, gold ball on top) scattered around the island, most on the west side; a few tiny offshore islets on the west and southeast; three or four puffy ivory clouds floating above the sea.
+STYLE (keep identical for the whole series):
+Collectible designer vinyl art-toy / blind-box line, rendered in 3D (Cinema4D + Octane look), soft studio lighting, clean pale grey-white seamless background.
+This is a toy diorama / playset from the SAME toy line as the reference figures: a miniature world built at the figures' scale.
+Camera: as described in the layout; the whole island and some sea around it visible with generous margin, nothing cropped.
+Form: every building and object is chunky, rounded and slightly inflated, with softened corners and simplified detail; no thin fragile parts; no realistic wear or texture.
+Material: glossy glazed-ceramic / vinyl surfaces; polished gold metal parts; roof ridges, eaves, platforms and colour blocks edged with a thin polished gold bevel; the cloud-swirl (ruyi) is the ONLY ornament motif.
+Palette: aqua-blue sea, pale sand, soft fresh green land, deeper green mountains, ivory clouds and snow, vermilion red and warm orange for temples and the rail line, small polished gold details. Flat clean colours, no gradients.
+No people and no figures in the scene unless stated.
+Absolutely no text, no letters, no Chinese characters, no numbers, no logos, no watermark, no frame, no labels, no captions.
+After saving, print the path and pixel size.

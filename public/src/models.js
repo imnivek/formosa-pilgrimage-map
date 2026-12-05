@@ -10,6 +10,9 @@ const BASE = 'models/';
 const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
 const cache = new Map(), pending = new Map();
 export let manifest = {};
+// 網址加 ?classic 時一律用 Blender 產生器的原始模型；否則清單裡有 <名稱>_tripo 的就用 Tripo 圖轉 3D 的版本
+export const CLASSIC = new URLSearchParams(location.search).has('classic');
+export const variant = (name) => (!CLASSIC && manifest[`${name}_tripo`] ? `${name}_tripo` : name);
 let env = null;
 
 // 攝影棚環境光：讓金屬與釉面有反射（只影響 PBR 材質，原本的建築材質不受影響）
@@ -77,16 +80,51 @@ export function load(name) {
 }
 export async function preload(names) {
   if (!Object.keys(manifest).length) manifest = await fetch(`${BASE}manifest.json`).then((r) => r.json()).catch(() => ({}));
-  await Promise.all(names.map(load));
+  // 道具兩版都載（新版沒有的品項退回原版）；kit 只有新版，?classic 時不載
+  const list = new Set();
+  for (const n of names) { if (n === 'kit') { if (variant(n) !== n) list.add(variant(n)); continue; } list.add(variant(n)); if (n === 'props') list.add(n); }
+  await Promise.all([...list].map(load));
 }
 export const has = (name) => cache.has(name);
 
 // ───────── 道具 ─────────
 export function prop(name, scale = 1) {
-  const src = cache.get('props')?.scene.getObjectByName(name);
+  const src = cache.get(variant('props'))?.scene.getObjectByName(name) || cache.get('props')?.scene.getObjectByName(name);
   const g = new THREE.Group();
   if (src) { const m = src.clone(); m.position.set(0, 0, 0); m.userData.keep = true; g.add(m); }
   g.scale.setScalar(scale);
+  return g;
+}
+
+// ───────── 場景單品（新畫風的擺設、構件、地圖元素、家具） ─────────
+// 每件底部中心在原點。fit：{ h } 指定高度、{ w } 指定寬度、{ d } 指定深度、{ size } 指定最長邊
+// 沒有這件（或 ?classic）時回傳 null，呼叫端退回原本用程式拼的造型
+// recolor(material, key, fn)：把貼圖逐像素改色後回傳新材質（例如紅燈籠改成金黃燈籠），同一 key 只做一次
+const recolored = new Map();
+export function recolor(m, key, fn) {
+  const id = m.uuid + key;
+  if (!recolored.has(id)) {
+    const img = m.map.image, cv = document.createElement('canvas'); cv.width = img.width; cv.height = img.height;
+    const g = cv.getContext('2d'); g.drawImage(img, 0, 0);
+    const d = g.getImageData(0, 0, cv.width, cv.height), a = d.data;
+    for (let i = 0; i < a.length; i += 4) { const c = fn(a[i], a[i + 1], a[i + 2]); if (c) { a[i] = c[0]; a[i + 1] = c[1]; a[i + 2] = c[2]; } }
+    g.putImageData(d, 0, 0);
+    const t = new THREE.CanvasTexture(cv), o = m.map;
+    t.flipY = o.flipY; t.colorSpace = o.colorSpace; t.wrapS = o.wrapS; t.wrapT = o.wrapT; t.channel = o.channel; t.anisotropy = o.anisotropy;
+    const c = m.clone(); c.map = t; if (m.emissiveMap === o) c.emissiveMap = t; glaze(c); recolored.set(id, c);
+  }
+  return recolored.get(id);
+}
+export function kit(name, fit = {}) {
+  const key = variant('kit'), dim = key !== 'kit' && manifest[key]?.items?.[name];
+  const src = dim && cache.get(key)?.scene.getObjectByName(name);
+  if (!src) return null;
+  const s = fit.h != null ? fit.h / dim[1] : fit.w != null ? fit.w / dim[0] : fit.d != null ? fit.d / dim[2] : (fit.size ?? 1);
+  const g = new THREE.Group(), m = src.clone();
+  // 預設不標 keep：放進靜態場景後會被 mergeStatic 併成同材質一個網格（幾十個燈籠、盆花只算一次繪製）；會動或會淡出的傳 fit.keep
+  m.position.set(0, 0, 0); m.traverse((o) => { o.userData.keep = !!fit.keep; });
+  g.add(m); g.scale.setScalar(s);
+  g.userData.dim = dim.map((v) => v * s);   // 實際寬、高、深
   return g;
 }
 
@@ -97,8 +135,9 @@ const matCache = new Map();
 function pilgrimMaterial(look) {
   const key = [look.skin, look.hairColor, look.top].join(',');
   if (matCache.has(key)) return matCache.get(key);
-  const src = cache.get('pilgrim'), pal = manifest.pilgrim?.palette || {};
+  const src = cache.get(variant('pilgrim')), pal = manifest.pilgrim?.palette || {};
   let base = null; src.scene.traverse((o) => { if (o.isMesh && !base) base = o.material; });
+  if (variant('pilgrim') !== 'pilgrim') { matCache.set(key, base); return base; }   // Tripo 版是整張貼圖，不走色票換色
   const img = base.map.image, n = img.width, px = n / 8;
   const cv = document.createElement('canvas'); cv.width = cv.height = n;
   const g = cv.getContext('2d'); g.drawImage(img, 0, 0);
@@ -110,6 +149,26 @@ function pilgrimMaterial(look) {
   tex.flipY = false; tex.colorSpace = THREE.SRGBColorSpace; tex.magFilter = tex.minFilter = THREE.NearestFilter; tex.generateMipmaps = false;
   const m = glaze(base.clone()); m.map = tex;
   matCache.set(key, m); return m;
+}
+
+// ───────── 信眾（新畫風）：頭與身體各有自己的貼圖，膚色、髮色、帽T顏色用逐像素換色 ─────────
+export const outfits = () => (variant('pilgrim') !== 'pilgrim' ? manifest[variant('pilgrim')]?.outfits || 1 : 1);
+const SKIN0 = hexN(LOOKS.skin[0]);
+function tripoMaterial(base, part, look) {
+  const skinI = ((look.skin | 0) % LOOKS.skin.length + LOOKS.skin.length) % LOOKS.skin.length;
+  const hairI = part === 'head' ? ((look.hairColor | 0) % LOOKS.hairColor.length + LOOKS.hairColor.length) % LOOKS.hairColor.length : 0;
+  const topI = part === 'top' ? ((look.top | 0) % LOOKS.top.length + LOOKS.top.length) % LOOKS.top.length : 0;
+  if (part === 'hat' || (!skinI && !hairI && !topI) || !base.map?.image) return base;
+  const sk = hexN(LOOKS.skin[skinI]);
+  const hc = hexN(LOOKS.hairColor[hairI]), tc = hexN(LOOKS.top[topI]);
+  const srgb = (c) => { const o = c.clone().convertLinearToSRGB(); return [o.r * 255, o.g * 255, o.b * 255]; };
+  const H = srgb(hc), T = srgb(tc), S = srgb(sk), S0 = srgb(SKIN0), kS = [S[0] / S0[0], S[1] / S0[1], S[2] / S0[2]];
+  return recolor(base, `p${skinI},${hairI},${topI}`, (r, g, b) => {
+    if (skinI && r > 165 && g > 0.6 * r && g < 0.93 * r && b > 0.48 * r && b < 0.88 * r) return [r * kS[0], g * kS[1], b * kS[2]];                // 膚色（含腮紅）
+    if (hairI && r < 165 && r > g && g >= b * 0.95 && r - b > 26 && g > 0.36 * r && g < 0.74 * r) { const k = (r * 0.5 + g * 0.35 + b * 0.15) / 62; return [Math.min(255, H[0] * k), Math.min(255, H[1] * k), Math.min(255, H[2] * k)]; }   // 頭髮、眉毛與眼珠
+    if (topI && r > 80 && g < 0.42 * r && b < 0.45 * r) { const k = r / 200; return [Math.min(255, T[0] * k), Math.min(255, T[1] * k), Math.min(255, T[2] * k)]; }   // 帽T的紅色
+    return null;
+  });
 }
 
 // 動作狀態機：上半身、下半身各一層。整身動作＝兩層同時播同一段；
@@ -162,15 +221,20 @@ function animator(root, clips) {
 
 let xrayMat = null;
 export function makePilgrim(lookIn = {}) {
-  const look = { ...DEFAULT_LOOK, ...lookIn }, src = cache.get('pilgrim');
+  const look = { ...DEFAULT_LOOK, ...lookIn }, src = cache.get(variant('pilgrim'));
   const root = SkeletonUtils.clone(src.scene), group = new THREE.Group(); group.add(root);
-  const m = pilgrimMaterial(look), hair = ((look.hair | 0) % 5 + 5) % 5, hat = ((look.hat | 0) % 3 + 3) % 3;
+  const tripo = variant('pilgrim') !== 'pilgrim', info = manifest[variant('pilgrim')] || {};
+  const nHair = tripo ? info.hair || 1 : 5, nOut = tripo ? info.outfits || 1 : 1;
+  const m = pilgrimMaterial(look), hair = ((look.hair | 0) % nHair + nHair) % nHair, hat = ((look.hat | 0) % 3 + 3) % 3, outfit = ((look.outfit | 0) % nOut + nOut) % nOut;
   root.traverse((o) => {
     if (!o.isMesh) return;
-    o.material = m; o.frustumCulled = false; o.castShadow = true; o.userData.keep = true;
     const nm = o.name;
+    o.frustumCulled = false; o.castShadow = true; o.userData.keep = true;
     if (nm.startsWith('hair_')) o.visible = nm === `hair_${hair}`;
     if (nm.startsWith('hat_')) o.visible = nm === `hat_${hat}`;
+    if (nm.startsWith('body_')) o.visible = nm === `body_${outfit}`;
+    if (!tripo) o.material = m;
+    else if (o.visible) o.material = tripoMaterial(o.material, nm.startsWith('hair_') ? 'head' : nm.startsWith('hat_') ? 'hat' : nm === 'body_0' ? 'top' : 'body', look);
   });
   const an = animator(root, src.animations);
   let stance = 'stand';   // stand｜kneel｜sit
@@ -208,8 +272,12 @@ export function makePilgrim(lookIn = {}) {
       xrayMat ||= patch(new THREE.MeshBasicMaterial({ color: 0xfff3d6, transparent: true, opacity: 0.55, depthFunc: THREE.GreaterDepth, depthWrite: false,
         stencilWrite: true, stencilRef: 1, stencilFunc: THREE.NotEqualStencilFunc, stencilZPass: THREE.ReplaceStencilOp }));
       // 自己的身體改到場景之後才畫，並在「真的畫出來」的像素記上模板 1；輪廓只畫在沒記到的地方，就不會疊在自己身上
-      const own = glaze(m.clone()); own.transparent = true; own.stencilWrite = true; own.stencilRef = 1; own.stencilFunc = THREE.AlwaysStencilFunc; own.stencilZPass = THREE.ReplaceStencilOp;
-      const list = []; root.traverse((o) => { if (o.isMesh && !o.userData.xr) { o.material = own; o.renderOrder = 50; if (o.visible) list.push(o); } });
+      // 新畫風的頭、身體、帽子各用各的貼圖，所以要逐個材質各做一份
+      const owns = new Map(), ownOf = (src) => {
+        if (!owns.has(src)) { const w = glaze(src.clone()); w.transparent = true; w.stencilWrite = true; w.stencilRef = 1; w.stencilFunc = THREE.AlwaysStencilFunc; w.stencilZPass = THREE.ReplaceStencilOp; owns.set(src, w); }
+        return owns.get(src);
+      };
+      const list = []; root.traverse((o) => { if (o.isMesh && !o.userData.xr && o.visible) { o.material = ownOf(tripo ? o.material : m); o.renderOrder = 50; list.push(o); } });
       for (const o of list) {
         const g = o.isSkinnedMesh ? new THREE.SkinnedMesh(o.geometry, xrayMat) : new THREE.Mesh(o.geometry, xrayMat);
         if (o.isSkinnedMesh) g.bind(o.skeleton, o.bindMatrix);

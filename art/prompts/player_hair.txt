@@ -1,0 +1,13 @@
+Generate one image with your image generation tool and save it as ./art/concept/player_hair.png (aspect 3:2 landscape).
+REFERENCE IMAGES: image 1 is the original STYLE reference only (do NOT copy its character, pose, TV, game controller, text or layout). The other attached images are finished sheets from THIS SAME series: match their rendering, glazed material, gold bevel edging, colour palette, lighting and background exactly, so the new image looks like it belongs to the same blind-box set. Do not copy their characters or costumes.
+Layout: a hairstyle chart. TOP ROW: the same character's head and shoulders seen from the FRONT, five times side by side, each with a different hairstyle. BOTTOM ROW: the same five hairstyles seen from the BACK, in the same order. Ten busts in total in a neat 5 x 2 grid, equal size, generous margin, nothing overlapping.
+Subject: the player character's five selectable hairstyles, all dark brown, all on the same face and the same red hoodie collar: (1) short hair with rounded fringe tufts; (2) two round hair buns on top, each tied with a small red band; (3) long straight hair falling past the shoulders with two side locks; (4) very short buzz cut with a high hairline; (5) a high ponytail tied with a small red band. Hair is sculpted as smooth glossy rounded chunks, not strands. Accent colour: vermilion red; dark colour: dark brown.
+STYLE (keep identical for the whole series):
+Collectible designer vinyl art-toy / blind-box line, rendered in 3D (Cinema4D + Octane look), soft studio lighting, clean pale grey-white seamless background.
+Proportions: about 2 heads tall. Oversized wide oval head (wider than tall), tiny bean-shaped body, short chunky limbs, mitten-like hands.
+Face: features placed low on the face; very large round glossy dark-brown eyes with one big white highlight, set wide apart; tiny dot nose; tiny smile or no mouth; round pink blush discs under the outer corner of each eye; short thick wedge-shaped eyebrows; big round ears set low.
+Costume: everyday or traditional clothing simplified into big rounded colour blocks; main hems and cuffs edged with a thin polished gold bevel; at most one small cloud-swirl (ruyi) ornament; glossy glazed-ceramic / vinyl surfaces; polished gold metal parts.
+Palette rule: about 60% ivory white, 20% one main accent colour, 10% one dark colour, 10% polished gold; peach skin.
+These are ORDINARY PEOPLE, not deities: NO halo, no throne, no lotus base, no cloud base. They stand directly on the ground with a soft contact shadow.
+Absolutely no text, no letters, no Chinese characters, no numbers, no logos, no watermark, no frame, no labels, no captions.
+After saving, print the path and pixel size.

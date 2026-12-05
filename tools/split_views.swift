@@ -1,5 +1,6 @@
 // 把三視圖設定表（正面／四分之三／背面並排）自動切成單張方形輸入圖，給圖轉 3D 服務用。
 // 用法：swift tools/split_views.swift <設定表.png> <輸出資料夾> <名稱> [標籤1,標籤2,標籤3]
+//   名稱給 - 時，每個標籤各自是一件單品，存成 <標籤>_front.png（製作用單品圖用）
 //   預設標籤 front,34,back → 產出 <名稱>_front.png、<名稱>_34.png、<名稱>_back.png（各 1024×1024，底色取自原圖左上角）
 // 做法：逐欄統計「不是底色」的像素，找出最寬的三段連續區塊當作三個人物，各留邊後置中補成方形。
 import AppKit
@@ -44,7 +45,7 @@ for (k, r) in top.enumerated() {
   NSGraphicsContext.current?.imageInterpolation = .high
   NSImage(cgImage: cg, size: NSSize(width: W, height: H)).draw(in: dst, from: srcRect, operation: .copy, fraction: 1)
   NSGraphicsContext.current?.flushGraphics()
-  let path = "\(a[2])/\(a[3])_\(labels[k]).png"
+  let path = a[3] == "-" ? "\(a[2])/\(labels[k])_front.png" : "\(a[2])/\(a[3])_\(labels[k]).png"
   try! rep.representation(using: .png, properties: [:])!.write(to: URL(fileURLWithPath: path))
   print("\(a[3])_\(labels[k]): x \(r.0)-\(r.1) y \(y0)-\(y1)")
 }

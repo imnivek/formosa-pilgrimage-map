@@ -22,8 +22,8 @@ export class UI {
     $('btn-home').onclick = () => { game.sound.tick(); game.toHome(); };
     $('btn-view').onclick = () => { game.sound.tick(); game.scene?.resetView?.(); };
     $('btn-list').onclick = () => { game.sound.tick(); game.openTempleList(); };
-    $('btn-sound').onclick = () => { const s = game.sound; s.on = !s.on; game.profile.sound = s.on; game.save(); $('btn-sound').textContent = s.on ? '🔊' : '🔇'; s.tick(); };
-    $('btn-sound').textContent = game.profile.sound ? '🔊' : '🔇';
+    $('btn-sound').onclick = () => { const s = game.sound; s.on = !s.on; game.profile.sound = s.on; game.save(); $('btn-sound').classList.toggle('off', !s.on); s.tick(); };
+    $('btn-sound').classList.toggle('off', !game.profile.sound);
     $('btn-emote').onclick = () => this.el.emotes.classList.toggle('hidden');
     for (const e of EMOTES) this.el.emotes.append(h('button', { on: { click: () => { game.scene?.emote?.(e); this.el.emotes.classList.add('hidden'); } } }, e));
     addEventListener('keydown', (e) => { if (e.key === 'Escape' && this.modals.length) this.modals[this.modals.length - 1].close(); });

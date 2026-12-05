@@ -9,7 +9,7 @@
 //   private（不與其他人同場）、sky、bend、wake（醒來的位置）、onEnter(scene)
 // 碰撞框可加第 5 個元素指定樓層（省略 = 0 樓，'*' = 所有樓層）。
 import * as THREE from 'three';
-import { bend, patch } from '../gfx.js';
+import { bend, patch, CLASSIC } from '../gfx.js';
 import { buildCharacter } from '../character.js';
 import { LAMPS } from '../data.js';
 import * as act from '../activities.js';
@@ -442,9 +442,13 @@ export class TempleScene {
           if (!inside && f.foot && f.top) inside = segBox(cpos, head, f.foot, f.top * 0.8);
         }
       }
-      const target = inside ? 0.08 : 1; if (Math.abs(f.v - target) < 0.002) continue;
+      const target = inside ? (CLASSIC ? 0.08 : 0.035) : 1;   // 新畫風的屋瓦較亮，淡出時要更透明才不會像蒙一層霧 if (Math.abs(f.v - target) < 0.002) continue;
       f.v += (target - f.v) * Math.min(1, dt * 7); if (Math.abs(f.v - target) < 0.004) f.v = target;
-      for (const mesh of f.meshes) { mesh.material.opacity = f.v; mesh.material.depthWrite = f.v > 0.9; mesh.castShadow = f.v > 0.5; }
+      for (const mesh of f.meshes) {
+        const mt = mesh.material; mt.opacity = f.v; mt.depthWrite = f.v > 0.9; mesh.castShadow = f.v > 0.5;
+        // 光澤材質的反光不會跟著透明度變淡，淡出時要一起收掉，不然整個畫面會蒙上一層白霧
+        if (mt.envMapIntensity !== undefined) { mt.userData.env ??= mt.envMapIntensity; mt.userData.rough ??= mt.roughness; mt.envMapIntensity = mt.userData.env * f.v * f.v; mt.roughness = f.v > 0.9 ? mt.userData.rough : 1; }
+      }
     }
     // 站點光圈
     const pulse = 0.5 + 0.5 * Math.sin(this.t * 4), hideRings = worship || practice;

@@ -1,0 +1,14 @@
+Generate one image with your image generation tool and save it as ./art/concept/item_home1.png (aspect 3:2 landscape).
+REFERENCE IMAGES: image 1 is the original STYLE reference only (do NOT copy its character, pose, TV, game controller, text or layout). The other attached images are approved concept sheets from THIS SAME series. Redraw the items listed below with EXACTLY the same design, colours, material and rendering as they appear in those sheets, only larger and one by one.
+Layout: THREE separate items side by side in ONE row on one plain background, in the order listed. Each item is drawn LARGE (as big as fits its third of the image), with a wide empty gap between items; nothing overlaps, nothing touches, nothing is cropped. Each item is seen from the FRONT with the camera raised slightly (about 15 degrees), standing square-on to the camera, not rotated. This sheet will be used for image-to-3D conversion: solid shapes only, no glow halos, no light rays, no smoke, no sparkles, no floating parts; flames are solid glossy teardrop shapes; only a very faint soft contact shadow under each item.
+Subject, left to right: (1) the wooden home altar table with gold edging and cloud-swirls, top surface EMPTY (nothing on it); (2) the small wooden three-tier display shelf with gold edging, EMPTY; (3) the low wooden writing desk with a red notebook and a blue pen pot holding three pens on top.
+STYLE (keep identical for the whole series):
+Collectible designer vinyl art-toy / blind-box line, rendered in 3D (Cinema4D + Octane look), soft studio lighting, clean pale grey-white seamless background.
+These are the accessories, props and building pieces that belong to the SAME toy line as the reference figures, at the same toy scale.
+Form: chunky, rounded, slightly inflated toy proportions; softened corners; simplified detail; no thin fragile parts; no realistic wear, dirt or wood grain.
+Material: glossy glazed-ceramic / vinyl surfaces; polished gold metal parts; every colour block edged with a thin polished gold bevel; the cloud-swirl (ruyi) is the ONLY ornament motif, used sparingly.
+Palette: ivory white as the base, vermilion red, warm orange, jade teal green, deep navy as the dark colour, polished gold. Flat clean colours, no gradients, no patterns.
+Objects have NO faces (animals and creatures may have the same big round glossy eyes and pink blush as the figures).
+
+Absolutely no text, no letters, no Chinese characters, no numbers, no logos, no watermark, no frame, no labels, no captions.
+After saving, print the path and pixel size.

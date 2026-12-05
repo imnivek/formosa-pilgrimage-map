@@ -48,6 +48,9 @@ if (job.mode === "submit") {
     const btn = await page.evaluate(() => [...document.querySelectorAll("button")].map((b) => b.innerText.replace(/\s+/g, " ").trim()).find((t) => t.startsWith("生成 ")));
     const model = await page.evaluate(() => (document.body.innerText.match(/H\d\.\d[^\n]*/g) || []).slice(-1)[0]);
     if (pv.text !== "私有" || !btn || !btn.startsWith(`生成 ${COST}`)) { console.log(key, "ABORT: unexpected state", { pv: pv.text, btn, model }); continue; }
+    // 圖片還在上傳時按鈕是停用的，等它可按
+    const ready = await page.waitForFunction(() => { const b = [...document.querySelectorAll("button")].find((x) => x.innerText.replace(/\s+/g, " ").trim().startsWith("生成 ")); return b && !b.disabled; }, undefined, { timeout: 60000 }).then(() => true, () => false);
+    if (!ready) { console.log(key, "ABORT: generate button stayed disabled"); continue; }
     await page.click(`loc=role:button[name*="生成 ${COST}"]`, { label: "generate " + key });
     await page.waitForURL(/workspace\/generate\/[0-9a-f-]{20,}/, { timeout: 90000 });
     tasks[key] = { url: await page.url(), views: multi ? "front+back" : "front", model, submitted: new Date().toISOString() };
