@@ -813,5 +813,155 @@
    "amber": 25,
    "peach": 26
   }
+ },
+ "amituo_tripo": {
+  "type": "deity",
+  "name": "阿彌陀佛",
+  "height": 3.18,
+  "source": "tripo-h3.5"
+ },
+ "chenghuang_tripo": {
+  "type": "deity",
+  "name": "城隍爺",
+  "height": 3.42,
+  "source": "tripo-h3.5"
+ },
+ "chitou_tripo": {
+  "type": "deity",
+  "name": "池頭夫人",
+  "height": 3.42,
+  "source": "tripo-h3.5"
+ },
+ "dizang_tripo": {
+  "type": "deity",
+  "name": "地藏王菩薩",
+  "height": 3.18,
+  "source": "tripo-h3.5"
+ },
+ "guangong_tripo": {
+  "type": "deity",
+  "name": "關聖帝君",
+  "height": 3.42,
+  "source": "tripo-h3.5"
+ },
+ "guanyin_tripo": {
+  "type": "deity",
+  "name": "觀世音菩薩",
+  "height": 3.18,
+  "source": "tripo-h3.5"
+ },
+ "huatuo_tripo": {
+  "type": "deity",
+  "name": "華佗仙師",
+  "height": 3.42,
+  "source": "tripo-h3.5"
+ },
+ "kuixing_tripo": {
+  "type": "deity",
+  "name": "大魁星君",
+  "height": 3.42,
+  "source": "tripo-h3.5"
+ },
+ "longye_tripo": {
+  "type": "deity",
+  "name": "龍爺",
+  "height": 3.42,
+  "source": "tripo-h3.5"
+ },
+ "luohan_tripo": {
+  "type": "static",
+  "name": "羅漢",
+  "height": 2.16,
+  "source": "tripo-h3.5"
+ },
+ "maye_tripo": {
+  "type": "deity",
+  "name": "馬爺",
+  "height": 3.42,
+  "source": "tripo-h3.5"
+ },
+ "mazu_tripo": {
+  "type": "deity",
+  "name": "天上聖母",
+  "height": 3.42,
+  "source": "tripo-h3.5"
+ },
+ "puxian_tripo": {
+  "type": "deity",
+  "name": "普賢菩薩",
+  "height": 3.18,
+  "source": "tripo-h3.5"
+ },
+ "qielan_tripo": {
+  "type": "deity",
+  "name": "伽藍菩薩",
+  "height": 3.81,
+  "source": "tripo-h3.5"
+ },
+ "sanguan_tripo": {
+  "type": "deity",
+  "name": "三官大帝",
+  "height": 3.42,
+  "source": "tripo-h3.5"
+ },
+ "shijia_tripo": {
+  "type": "deity",
+  "name": "釋迦牟尼佛",
+  "height": 3.18,
+  "source": "tripo-h3.5"
+ },
+ "shuixian_tripo": {
+  "type": "deity",
+  "name": "水仙尊王",
+  "height": 3.42,
+  "source": "tripo-h3.5"
+ },
+ "tudigong_tripo": {
+  "type": "deity",
+  "name": "福德正神",
+  "height": 3.42,
+  "source": "tripo-h3.5"
+ },
+ "weituo_tripo": {
+  "type": "deity",
+  "name": "韋馱菩薩",
+  "height": 3.81,
+  "source": "tripo-h3.5"
+ },
+ "wenchang_tripo": {
+  "type": "deity",
+  "name": "文昌帝君",
+  "height": 3.42,
+  "source": "tripo-h3.5"
+ },
+ "wenshu_tripo": {
+  "type": "deity",
+  "name": "文殊菩薩",
+  "height": 3.18,
+  "source": "tripo-h3.5"
+ },
+ "yaoshi_tripo": {
+  "type": "deity",
+  "name": "藥師佛",
+  "height": 3.18,
+  "source": "tripo-h3.5"
+ },
+ "yuelao_tripo": {
+  "type": "deity",
+  "name": "月老神君",
+  "height": 3.42,
+  "source": "tripo-h3.5"
+ },
+ "zhusheng_tripo": {
+  "type": "deity",
+  "name": "註生娘娘",
+  "height": 3.42,
+  "source": "tripo-h3.5"
+ },
+ "ziyang_tripo": {
+  "type": "deity",
+  "name": "紫陽夫子",
+  "height": 3.42,
+  "source": "tripo-h3.5"
  }
 }

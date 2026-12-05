@@ -62,7 +62,7 @@ function prep(gltf) {
     if (!o.isMesh) return;
     o.castShadow = true; o.receiveShadow = false; o.userData.keep = true; o.frustumCulled = !o.isSkinnedMesh;
     const m = o.material;
-    for (const t of [m.map, m.roughnessMap, m.metalnessMap]) if (t) { t.magFilter = t.minFilter = THREE.NearestFilter; t.generateMipmaps = false; t.needsUpdate = true; }
+    for (const t of [m.map, m.roughnessMap, m.metalnessMap]) if (t && (t.image?.width ?? 0) <= 128) { t.magFilter = t.minFilter = THREE.NearestFilter; t.generateMipmaps = false; t.needsUpdate = true; }
     if (!made.has(m)) made.set(m, toGlaze(m));
     o.material = made.get(m);
   });
@@ -227,12 +227,12 @@ export function makePilgrim(lookIn = {}) {
 const live = new Set();
 export function makeDeity(kind, scale = 1) {
   const group = new THREE.Group(); group.scale.setScalar(scale);
-  const h = { group, an: null, halo: null, t: Math.random() * 10, bless() { this.an?.play('bless'); } };
+  const h = { group, an: null, halo: null, root: null, rigid: false, blessT: 0, t: Math.random() * 10, bless() { if (this.rigid) this.blessT = 1.6; else this.an?.play('bless'); } };
   group.userData.deity = h;
   load(has(kind) || manifest[kind] ? kind : 'wangye').then((src) => {
     const root = SkeletonUtils.clone(src.scene);
     root.traverse((o) => { if (o.isMesh) { o.frustumCulled = false; o.castShadow = o.receiveShadow = true; o.userData.keep = true; } });
-    group.add(root); h.an = animator(root, src.animations); h.an.base('idle', 'idle', 0); h.halo = root.getObjectByName('halo');
+    group.add(root); h.root = root; h.rigid = !src.animations.length; h.an = animator(root, src.animations); h.an.base('idle', 'idle', 0); h.halo = root.getObjectByName('halo');
     live.add(h);
   });
   return h;
@@ -244,6 +244,10 @@ export function tickDeities(dt, scene) {
     if (p !== scene) continue;
     h.t += dt; h.an.base('idle', 'idle'); h.an.update(dt);
     if (h.halo) h.halo.rotation.z = h.t * 0.35;
+    if (h.rigid) {   // 一體成形模型：緩慢起伏當呼吸；賜福時向前微傾再回正
+      const b = Math.sin(h.t * 1.6) * 0.006; h.root.scale.set(1 - b * 0.5, 1 + b, 1 - b * 0.5);
+      if (h.blessT > 0) { h.blessT = Math.max(0, h.blessT - dt); const k = Math.sin((1 - h.blessT / 1.6) * Math.PI); h.root.rotation.x = k * 0.14; h.root.position.y = k * 0.05; }
+    }
   }
 }
 export function staticModel(name, scale = 1) {
