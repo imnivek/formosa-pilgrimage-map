@@ -21,7 +21,7 @@ function luckMeters(level) {
   const labs = [['💼 事業', sc[0]], ['❤️ 感情', sc[1]], ['🌿 健康', sc[2]], ['💰 財運', sc[3]]];
   return h('div', { class: 'luck-bars' }, labs.map(([l, v]) => h('div', { class: 'lb-row' }, h('span', {}, l), h('div', { class: 'lb-track' }, h('i', { style: `width:${v}%` })), h('b', {}, `${v}`))));
 }
-function showLot(g, temple, n) {
+export function showLot(g, temple, n) {
   const lot = LOTS[n % LOTS.length]; g.sound.chime(); g.sound.bless?.();
   g.profile.lots.unshift({ n, level: lot.level, title: lot.title, temple: temple.id, ts: Date.now() }); g.profile.lots.length = Math.min(30, g.profile.lots.length); g.addMerit(5, false);
   const lines = lot.poem.split(/[，。！？\n]/).filter(Boolean);
@@ -69,9 +69,22 @@ export function openReading(g, rec) {
     actions: [{ label: '謝謝廟公伯', primary: true }] });
 }
 
-// 古蹟細節特寫賞析卡（含向量建築插畫＋趣味互動小考）
-export function openHeritage(g, s, { got, total, svg, onClose }) {
-  const artBox = h('div', { class: 'h-art' }); artBox.innerHTML = svg;
+// 古蹟細節特寫賞析卡（美術館實景寫真框＋3D 實拍回退＋趣味互動小考）
+export function openHeritage(g, s, { got, total, photoUrl, onClose }) {
+  const realSrc = `images/heritage/${s.art}.jpg`;
+  const badge = h('span', { class: 'hp-badge' }, '🏛️ 國寶實景典藏');
+  const img = h('img', { class: 'hp-img', src: realSrc, alt: s.title });
+  img.onerror = () => {
+    img.onerror = null;
+    if (photoUrl) {
+      img.src = photoUrl;
+      badge.textContent = '📸 現場 3D 實景特寫';
+    }
+  };
+  const artBox = h('div', { class: 'h-photo-frame' },
+    img,
+    h('div', { class: 'hp-cap' }, badge, h('span', { class: 'hp-sub' }, s.sub)),
+  );
   const qz = s.quiz;
   const qOut = h('div', { class: 'h-qres hidden' });
   const qBox = qz ? h('div', { class: 'h-quiz' },

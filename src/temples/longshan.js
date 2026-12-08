@@ -210,9 +210,10 @@ export function buildLongshan() {
     }
     Bm(5.3, 6.5, -3.2, 2.7);
     put(offeringTable(4.2), 0, by, -1.2); B(-2.3, 2.3, -1.9, -0.5);
-    // 正殿供桌右側也擺設實體大籤筒，讓正殿求籤更有儀式感
-    S.add(box(0.85, 0.85, 0.75, C.wood(), 3.0, by + 0.425, -1.2)); S.add(box(0.95, 0.07, 0.85, C.gold(), 3.0, by + 0.88, -1.2));
-    const mainLot = prop('lot_tube', 2.1); mainLot.position.set(3.0, by + 0.92, -1.2); S.add(mainLot); B(2.5, 3.5, -1.65, -0.75);
+    // 正殿供桌右側擺設醒目朱金大籤筒，信眾可直接走上前搖籤求靈籤
+    S.add(box(1.05, 0.88, 0.88, mat(0x9c2a22), 3.0, by + 0.44, -1.2)); S.add(box(1.16, 0.08, 0.98, C.gold(), 3.0, by + 0.91, -1.2));
+    const mainLot = prop('lot_tube', 2.45); mainLot.position.set(3.0, by + 0.96, -1.2); S.add(mainLot); B(2.4, 3.6, -1.7, -0.7);
+    tag('正殿求籤', 3.0, by + 0.5, -0.73, 0, 1.1);
     sign(0, 0, at(plaque('圓通寶殿', { w: 3.6, h: 0.95 }), 0, by + 5.0, 7.2), at(lantern(0.45), 3.6, by + 4.6, 7.4), at(lantern(0.45), -3.6, by + 4.6, 7.4));
   }
 
@@ -284,6 +285,10 @@ export function buildLongshan() {
       deity(k, k, 0.6, x, ay, az + 0.1); tag(nm, x, by + 0.95, az + 1.36, 0, 1.5);
     }
     put(offeringTable(4), 0, by, -24.1);
+    // 後殿聖母殿供桌右側也擺設實體大籤筒，方便後殿信眾就近求籤
+    S.add(box(1.0, 0.86, 0.84, mat(0x9c2a22), 3.1, by + 0.43, -24.1)); S.add(box(1.1, 0.08, 0.94, C.gold(), 3.1, by + 0.89, -24.1));
+    const rearLot = prop('lot_tube', 2.35); rearLot.position.set(3.1, by + 0.94, -24.1); S.add(rearLot); B(2.5, 3.7, -24.6, -23.6);
+    tag('聖母靈籤', 3.1, by + 0.48, -23.65, 0, 1.1);
     sign(0, z, at(plaque('聖母殿', { w: 2.8, h: 0.85 }), 0, by + 4.5, -16.6), lrow(-6.4, 6.4, by + 4.2, -16.4, 5, 0.4));
     // 文昌殿（東）：文昌帝君；大魁星君、紫陽夫子（※假設左右）
     altar(14.72, az, 9.2, 2.6, by); deity('wenchang', 'wenchang', 0.95, 14.72, ay, az - 0.1);
@@ -334,8 +339,12 @@ export function buildLongshan() {
     { id: 'longmen', kind: 'auto', title: '龍門', sub: '入口（東）', x: 14.4, z: 34.4, r: 2.0, rite: 'enter', info: '入廟由東側的龍門進入，西側的虎門出，取「入龍喉、出虎口」趨吉避凶之意。中間三門平時不開。' },
     { id: 'sanbao', kind: 'deity', title: '前殿・禮三寶佛', sub: '三川殿對看廳・面向正殿', x: 0, z: 27.4, r: 2.0, face: N, look: [0, 4.2, 4],
       info: '官方參拜順序：進龍門後，先在前殿合十禮敬三寶佛，再往正殿。（三寶佛在前殿內的確切位置我查不到，這裡先面向正殿行禮，不另外擺像。）' },
-    { id: 'lot', kind: 'deity', title: '🎋 觀音靈籤', sub: '三川殿・專屬求籤處', x: -5.2, z: 29.7, r: 1.8, face: N, look: [-5.2, 2.6, 16], back: 4.0,
-      info: '觀音靈籤的籤筒設在三川殿。先向菩薩稟明姓名、生日、住址與想請示的一件事，抽籤後擲出聖筊才算數。', extras: ['lot', 'bwei'], cushion: false },
+    { id: 'lot', kind: 'lot', title: '🎋 觀音靈籤筒', sub: '三川殿・走近即可搖籤', x: -5.2, z: 28.4, r: 1.7, face: N,
+      info: '觀音靈籤的大籤筒設在三川殿西側。走到籤筒前即可直接雙手捧筒搖籤，再擲筊請示菩薩是否賜予這支靈籤。' },
+    { id: 'lot_main', kind: 'lot', title: '🎋 正殿求籤筒', sub: '圓通寶殿內・供桌右側', x: 3.0, z: 0.6, r: 1.55, face: N,
+      info: '正殿觀世音菩薩供桌旁的朱金大籤筒，可直接在神前取籤、擲筊請示，或於參拜面板內按「求籤」。' },
+    { id: 'lot_rear', kind: 'lot', title: '🎋 聖母靈籤筒', sub: '後殿聖母殿內・供桌右側', x: 3.1, z: -22.2, r: 1.55, face: N,
+      info: '後殿聖母殿內的求籤處，參拜媽祖、文昌、關公或月老後皆可在此就近取籤請示。' },
     { id: 'guanyin', kind: 'deity', title: '觀世音菩薩', sub: '正殿・圓通寶殿（可求籤）', x: 0, z: 3.0, r: 1.8, face: N, look: [0, 4.3, -4.9], statue: D.guanyin, back: 3.9, up: 2.6,
       info: '龍山寺主祀觀世音菩薩。兩側配祀文殊菩薩、普賢菩薩，殿內從祀韋馱、伽藍二護法，左右壁為十八羅漢。', extras: ['lot', 'bwei'] },
     { id: 'tiangong', kind: 'deity', title: '玉皇上帝（天公）', sub: '正殿月台・轉身朝外', x: 0, z: 12.7, r: 1.7, face: 0, look: [0, 4.4, 26], rite: 'incense',
