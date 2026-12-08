@@ -559,5 +559,28 @@ body.worshiping .autowalk-pill, body.intro-on .autowalk-pill { display: none !im
 }
 .hp-sub { color: #fff8ea; font-size: 12px; font-weight: 600; text-shadow: 0 1px 4px rgba(0, 0, 0, .6); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
+/* ══════════ v0.7：擲筊陰陽清晰浮動標籤 ＋ 音景／白噪音／佛經伴誦控制面板 ══════════ */
+#btn-audio .m-ic { font-size: 21px; line-height: 1.1; }
+#btn-audio.lit { background: linear-gradient(160deg, #fff1c9, #ffd98a); box-shadow: 0 0 14px rgba(217, 164, 65, .55); border-color: #f2be42; }
+.lbl.bubble.bw-flat { background: #fff7e2; color: #7a4a12; border: 2px solid #d9a441; font-size: 13px; padding: 3px 9px; }
+.lbl.bubble.bw-round { background: #9c1c14; color: #fff8ea; border: 2px solid #f6d98a; font-size: 13px; padding: 3px 9px; }
+
+.sc-wrap h4 { margin: 12px 0 8px; font: 700 14px var(--serif); color: var(--red-d); }
+.sc-wrap h4:first-child { margin-top: 2px; }
+.sc-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
+@media (min-width: 560px) { .sc-grid { grid-template-columns: repeat(4, 1fr); } }
+.sc-card {
+  display: flex; flex-direction: column; align-items: center; text-align: center; gap: 3px;
+  padding: 11px 8px; border-radius: 15px; background: var(--paper); border: 2px solid transparent;
+  transition: transform .12s, border-color .15s;
+}
+.sc-card .sc-ic { font-size: 24px; line-height: 1.15; }
+.sc-card b { font-size: 13px; color: var(--ink); }
+.sc-card small { font-size: 11px; color: var(--ink-l); line-height: 1.35; }
+.sc-card.on { background: #fff; border-color: var(--red); box-shadow: 0 4px 12px rgba(179, 38, 30, .14); }
+.sc-card:active { transform: scale(.96); }
+.sc-moods { display: flex; flex-wrap: wrap; gap: 8px; }
+
+
 
 

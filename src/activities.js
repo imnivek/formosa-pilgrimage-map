@@ -72,7 +72,7 @@ export function openReading(g, rec) {
 // 古蹟細節特寫賞析卡（美術館實景寫真框＋3D 實拍回退＋趣味互動小考）
 export function openHeritage(g, s, { got, total, photoUrl, onClose }) {
   const realSrc = `images/heritage/${s.art}.jpg`;
-  const badge = h('span', { class: 'hp-badge' }, '🏛️ 國寶實景典藏');
+  const badge = h('span', { class: 'hp-badge' }, '🏛️ 龍山寺實景典藏');
   const img = h('img', { class: 'hp-img', src: realSrc, alt: s.title });
   img.onerror = () => {
     img.onerror = null;
