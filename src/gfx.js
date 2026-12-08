@@ -94,23 +94,30 @@ export function canvasTex(w, h, draw, { repeat } = {}) {
   return t;
 }
 const FONT = '"Songti TC","Noto Serif TC","PMingLiU","PingFang TC","Microsoft JhengHei",serif';
-// 匾額／名牌：橫式或直式文字
+// 匾額／名牌：橫式或直式文字（立體金框＋微陰刻陰影）
 export function plaque(text, { w = 2.4, h = 0.8, bg = '#1c2a4a', fg = '#f6d36b', frame = '#c9962a', vertical = false, lit = true } = {}) {
   const px = 128, cw = Math.round(w * px), ch = Math.round(h * px);
   const tex = canvasTex(cw, ch, (g) => {
-    g.fillStyle = frame; g.fillRect(0, 0, cw, ch);
+    const fgGr = g.createLinearGradient(0, 0, cw, ch);
+    fgGr.addColorStop(0, frame); fgGr.addColorStop(0.5, '#f6d67a'); fgGr.addColorStop(1, frame);
+    g.fillStyle = fgGr; g.fillRect(0, 0, cw, ch);
     const b = Math.round(Math.min(cw, ch) * 0.09);
     g.fillStyle = bg; g.fillRect(b, b, cw - 2 * b, ch - 2 * b);
-    g.fillStyle = fg; g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.strokeStyle = 'rgba(255,232,160,0.45)'; g.lineWidth = Math.max(2, b * 0.22);
+    g.strokeRect(b * 1.35, b * 1.35, cw - 2.7 * b, ch - 2.7 * b);
+    g.textAlign = 'center'; g.textBaseline = 'middle';
     const chars = [...text];
+    const drawChar = (c, x, y, size) => {
+      g.font = `bold ${size}px ${FONT}`;
+      g.fillStyle = 'rgba(0,0,0,0.38)'; g.fillText(c, x + size * 0.03, y + size * 0.04);
+      g.fillStyle = fg; g.fillText(c, x, y);
+    };
     if (vertical) {
       const size = Math.min((ch - 3 * b) / chars.length, (cw - 3 * b)) * 0.92;
-      g.font = `bold ${size}px ${FONT}`;
-      chars.forEach((c, i) => g.fillText(c, cw / 2, b * 1.5 + (ch - 3 * b) * ((i + 0.5) / chars.length)));
+      chars.forEach((c, i) => drawChar(c, cw / 2, b * 1.5 + (ch - 3 * b) * ((i + 0.5) / chars.length), size));
     } else {
       const size = Math.min((cw - 3 * b) / chars.length, (ch - 3 * b)) * 0.92;
-      g.font = `bold ${size}px ${FONT}`;
-      chars.forEach((c, i) => g.fillText(c, b * 1.5 + (cw - 3 * b) * ((i + 0.5) / chars.length), ch / 2 + size * 0.04));
+      chars.forEach((c, i) => drawChar(c, b * 1.5 + (cw - 3 * b) * ((i + 0.5) / chars.length), ch / 2 + size * 0.04, size));
     }
   });
   const mesh = new THREE.Mesh(new THREE.PlaneGeometry(w, h), lit ? texGlow(tex) : texMat(tex));

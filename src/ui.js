@@ -19,6 +19,7 @@ export class UI {
     this.el = { hud: $('hud'), card: $('card'), guide: $('guide'), trip: $('trip'), toasts: $('toasts'), modal: $('modal'), emotes: $('emotes') };
     const tap = (id, fn) => { $(id).onclick = () => { game.sound.tick(); fn(); }; };
     tap('btn-me', () => game.openPassport()); tap('btn-list', () => game.openTempleList());
+    tap('btn-mood', () => game.scene?.cycleMood?.());
     tap('btn-dex', () => game.world.openPantheon(game)); tap('btn-cal', () => game.world.openCalendar(game, game.world.soon(game).length > 0)); tap('btn-menu', () => game.world.openHub(game));
     $('btn-emote').onclick = () => this.el.emotes.classList.toggle('hidden');
     for (const e of EMOTES) this.el.emotes.append(h('button', { on: { click: () => { game.scene?.emote?.(e); this.el.emotes.classList.add('hidden'); } } }, e));
@@ -26,6 +27,11 @@ export class UI {
   }
   show(on) { this.el.hud.classList.toggle('hidden', !on); }
   setMode(mode) { document.body.classList.remove('mode-map', 'mode-temple'); document.body.classList.add('mode-' + mode); this.show(true); this.refreshMe(); this.badge(); this.el.emotes.classList.add('hidden'); }
+  refreshMood(m) {
+    const b = $('btn-mood'); if (!b || !m) return;
+    b.querySelector('.m-ic').textContent = m.icon;
+    b.querySelector('.m-lb').textContent = m.label;
+  }
   // 神明曆的紅點：追蹤的神明或宮廟七天內有日子
   badge() { const n = this.game.world?.soon(this.game).length || 0, b = $('cal-badge'); b.textContent = n; b.classList.toggle('hidden', !n); }
   refreshMe() { $('hud-name').textContent = this.game.profile.name || '信眾'; $('hud-merit').textContent = this.game.profile.merit; }

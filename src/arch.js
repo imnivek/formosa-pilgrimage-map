@@ -26,7 +26,7 @@ function cloudMotif(g, x, y, r) {
   for (const [dx, k, a0] of [[-0.55, 0.3, 0.4], [0.25, 0.42, 0.2]]) { g.beginPath(); g.arc(x + dx * r, y + 0.1 * r, k * r, a0, a0 + 4.6); g.stroke(); }
 }
 export function tileMat() {
-  if (!_tile && !CLASSIC) {   // 橘色釉面筒瓦：每一壟中間亮、兩側暗，簷口一圈金邊
+  if (!_tile && !CLASSIC) {   // 橘色釉面筒瓦：每一壟中間亮、兩側暗，簷口一圈金邊，加凹凸貼圖呈現真實瓦壟立體受光
     const tex = canvasTex(64, 128, (g, w, h) => {
       const gr = g.createLinearGradient(0, 0, w, 0);
       gr.addColorStop(0, '#c9541c'); gr.addColorStop(0.16, '#ee7d2c'); gr.addColorStop(0.42, '#ffa851'); gr.addColorStop(0.6, '#f58a34'); gr.addColorStop(0.88, '#d9601f'); gr.addColorStop(1, '#b84a18');
@@ -38,7 +38,14 @@ export function tileMat() {
       g.fillStyle = '#f6c544'; g.fillRect(0, h - 14, w, 14); g.fillStyle = '#fbe08a'; g.fillRect(0, h - 12, w, 3); g.fillStyle = '#c98f1e'; g.fillRect(0, h - 15, w, 2);
     });
     tex.wrapS = THREE.RepeatWrapping;
-    _tile = texMat(tex, { side: THREE.DoubleSide, roughness: 0.38, envMapIntensity: 0.4 });
+    const bump = canvasTex(64, 128, (g, w, h) => {
+      const gr = g.createLinearGradient(0, 0, w, 0);
+      gr.addColorStop(0, '#303030'); gr.addColorStop(0.5, '#f0f0f0'); gr.addColorStop(1, '#303030');
+      g.fillStyle = gr; g.fillRect(0, 0, w, h);
+      for (let y = 0; y < h - 14; y += 19) { g.fillStyle = '#202020'; g.fillRect(0, y, w, 3); }
+    });
+    bump.wrapS = THREE.RepeatWrapping;
+    _tile = texMat(tex, { side: THREE.DoubleSide, roughness: 0.32, metalness: 0.08, envMapIntensity: 0.55, bumpMap: bump, bumpScale: 0.045 });
   }
   if (!_tile) {
     const tex = canvasTex(64, 128, (g, w, h) => {
@@ -54,12 +61,20 @@ export function tileMat() {
   return _tile;
 }
 export function slabMat(rx, rz, tone = 0) {
-  if (!CLASSIC) return texMat(canvasTex(256, 256, (g, w, h) => {   // 象牙白石板，接縫柔和
-    g.fillStyle = tone ? '#d6c9ac' : '#ddd0b4'; g.fillRect(0, 0, w, h);
-    for (let i = 0; i < 40; i++) { g.fillStyle = `rgba(190,160,110,${Math.random() * 0.06})`; g.fillRect(Math.random() * w, Math.random() * h, 40, 40); }
-    g.strokeStyle = 'rgba(176,146,100,.42)'; g.lineWidth = 3; g.strokeRect(0, 0, w, h); g.strokeRect(0, 0, w / 2, h / 2); g.strokeRect(w / 2, h / 2, w / 2, h / 2);
-    g.strokeStyle = 'rgba(255,250,235,.45)'; g.lineWidth = 1.5; g.strokeRect(3, 3, w / 2 - 6, h / 2 - 6); g.strokeRect(w / 2 + 3, h / 2 + 3, w / 2 - 6, h / 2 - 6);
-  }, { repeat: [rx, rz] }), { roughness: 0.85, envMapIntensity: 0.15 });
+  if (!CLASSIC) {
+    const tex = canvasTex(256, 256, (g, w, h) => {   // 象牙白石板，接縫柔和帶微石紋
+      g.fillStyle = tone ? '#d6c9ac' : '#ddd0b4'; g.fillRect(0, 0, w, h);
+      for (let i = 0; i < 65; i++) { g.fillStyle = `rgba(190,160,110,${Math.random() * 0.07})`; g.fillRect(Math.random() * w, Math.random() * h, 28 + Math.random() * 26, 28 + Math.random() * 26); }
+      g.strokeStyle = 'rgba(166,136,92,.46)'; g.lineWidth = 3; g.strokeRect(0, 0, w, h); g.strokeRect(0, 0, w / 2, h / 2); g.strokeRect(w / 2, h / 2, w / 2, h / 2);
+      g.strokeStyle = 'rgba(255,250,235,.52)'; g.lineWidth = 1.5; g.strokeRect(3, 3, w / 2 - 6, h / 2 - 6); g.strokeRect(w / 2 + 3, h / 2 + 3, w / 2 - 6, h / 2 - 6);
+    }, { repeat: [rx, rz] });
+    const bump = canvasTex(128, 128, (g, w, h) => {
+      g.fillStyle = '#c8c8c8'; g.fillRect(0, 0, w, h);
+      for (let i = 0; i < 80; i++) { const v = 185 + Math.floor(Math.random() * 45); g.fillStyle = `rgb(${v},${v},${v})`; g.fillRect(Math.random() * w, Math.random() * h, 8, 8); }
+      g.strokeStyle = '#383838'; g.lineWidth = 3; g.strokeRect(0, 0, w, h); g.strokeRect(0, 0, w / 2, h / 2); g.strokeRect(w / 2, h / 2, w / 2, h / 2);
+    }, { repeat: [rx, rz] });
+    return texMat(tex, { roughness: 0.78, envMapIntensity: 0.22, bumpMap: bump, bumpScale: 0.025 });
+  }
   const tex = canvasTex(256, 256, (g, w, h) => {
     g.fillStyle = tone ? '#cfc6b4' : '#ded6c6'; g.fillRect(0, 0, w, h);
     for (let i = 0; i < 60; i++) { g.fillStyle = `rgba(120,105,85,${Math.random() * 0.08})`; g.fillRect(Math.random() * w, Math.random() * h, 30, 30); }
@@ -74,7 +89,7 @@ export function friezeMat(rep) {
       g.fillStyle = '#c93a2b'; g.fillRect(0, 0, w, h);
       g.fillStyle = '#f2c443'; g.fillRect(0, 0, w, 6); g.fillRect(0, h - 6, w, 6); g.fillStyle = '#fbe08a'; g.fillRect(0, 1, w, 2); g.fillRect(0, h - 5, w, 2);
       for (let i = 0; i < 2; i++) { cloudMotif(g, i * 128 + 64, 34, 13); g.fillStyle = '#f2c443'; g.beginPath(); g.arc(i * 128, 32, 6, 0, 7); g.fill(); g.beginPath(); g.arc(i * 128 + 128, 32, 6, 0, 7); g.fill(); }
-    }, { repeat: [rep, 1] })));
+    }, { repeat: [rep, 1] }), { roughness: 0.36, envMapIntensity: 0.4 }));
   }
   if (!_frieze.has(rep)) {
     const tex = canvasTex(256, 64, (g, w, h) => {
@@ -92,15 +107,27 @@ export function friezeMat(rep) {
   return _frieze.get(rep);
 }
 export function doorMat() {
-  if (!_door && !CLASSIC) _door = texMat(canvasTex(128, 256, (g, w, h) => {   // 朱紅門板、圓角金框、金色門釘
-    g.fillStyle = '#cf3b2c'; g.fillRect(0, 0, w, h);
-    g.strokeStyle = '#f2c443'; g.lineWidth = 8; g.beginPath(); g.roundRect(7, 7, w - 14, h - 14, 12); g.stroke();
-    g.strokeStyle = '#fbe08a'; g.lineWidth = 2; g.beginPath(); g.roundRect(5, 5, w - 10, h - 10, 13); g.stroke();
-    for (let y = 0; y < 6; y++) for (let x = 0; x < 4; x++) {
-      const cx = 25 + x * 26, cy = 38 + y * 36; g.fillStyle = '#c98f1e'; g.beginPath(); g.arc(cx + 1, cy + 2, 7.5, 0, 7); g.fill();
-      g.fillStyle = '#f6c544'; g.beginPath(); g.arc(cx, cy, 7, 0, 7); g.fill(); g.fillStyle = '#fff1b8'; g.beginPath(); g.arc(cx - 2, cy - 2, 2.4, 0, 7); g.fill();
-    }
-  }));
+  if (!_door && !CLASSIC) {
+    const tex = canvasTex(128, 256, (g, w, h) => {   // 朱紅漆門板、圓角金框、立體金色門釘
+      g.fillStyle = '#cf3b2c'; g.fillRect(0, 0, w, h);
+      g.strokeStyle = '#f2c443'; g.lineWidth = 8; g.beginPath(); g.roundRect(7, 7, w - 14, h - 14, 12); g.stroke();
+      g.strokeStyle = '#fbe08a'; g.lineWidth = 2; g.beginPath(); g.roundRect(5, 5, w - 10, h - 10, 13); g.stroke();
+      for (let y = 0; y < 6; y++) for (let x = 0; x < 4; x++) {
+        const cx = 25 + x * 26, cy = 38 + y * 36; g.fillStyle = '#c98f1e'; g.beginPath(); g.arc(cx + 1, cy + 2, 7.5, 0, 7); g.fill();
+        g.fillStyle = '#f6c544'; g.beginPath(); g.arc(cx, cy, 7, 0, 7); g.fill(); g.fillStyle = '#fff1b8'; g.beginPath(); g.arc(cx - 2, cy - 2, 2.4, 0, 7); g.fill();
+      }
+    });
+    const bump = canvasTex(128, 256, (g, w, h) => {
+      g.fillStyle = '#707070'; g.fillRect(0, 0, w, h);
+      g.strokeStyle = '#e0e0e0'; g.lineWidth = 8; g.beginPath(); g.roundRect(7, 7, w - 14, h - 14, 12); g.stroke();
+      for (let y = 0; y < 6; y++) for (let x = 0; x < 4; x++) {
+        const cx = 25 + x * 26, cy = 38 + y * 36;
+        const gr = g.createRadialGradient(cx, cy, 1, cx, cy, 7.5); gr.addColorStop(0, '#ffffff'); gr.addColorStop(1, '#707070');
+        g.fillStyle = gr; g.beginPath(); g.arc(cx, cy, 7.5, 0, 7); g.fill();
+      }
+    });
+    _door = texMat(tex, { roughness: 0.30, metalness: 0.12, envMapIntensity: 0.45, bumpMap: bump, bumpScale: 0.04 });
+  }
   if (!_door) _door = texMat(canvasTex(128, 256, (g, w, h) => {
     g.fillStyle = '#a62a22'; g.fillRect(0, 0, w, h);
     g.strokeStyle = '#f2c443'; g.lineWidth = 6; g.strokeRect(5, 5, w - 10, h - 10);
@@ -110,11 +137,19 @@ export function doorMat() {
   return _door;
 }
 export function brickMat(rx = 4, ry = 2) {
-  if (!CLASSIC) return texMat(canvasTex(128, 128, (g, w, h) => {   // 朱紅牆：只留很淡的大塊磚縫
-    g.fillStyle = '#cf4532'; g.fillRect(0, 0, w, h);
-    g.strokeStyle = 'rgba(255,220,190,.2)'; g.lineWidth = 2;
-    for (let y = 0; y < 4; y++) { g.strokeRect(-2, y * 32, w + 4, 32); for (let x = 0; x < 2; x++) g.strokeRect(x * 64 + (y % 2) * 32, y * 32, 64, 32); }
-  }, { repeat: [rx, ry] }));
+  if (!CLASSIC) {
+    const tex = canvasTex(128, 128, (g, w, h) => {   // 朱紅牆：溫潤磚縫
+      g.fillStyle = '#cf4532'; g.fillRect(0, 0, w, h);
+      g.strokeStyle = 'rgba(255,220,190,.22)'; g.lineWidth = 2;
+      for (let y = 0; y < 4; y++) { g.strokeRect(-2, y * 32, w + 4, 32); for (let x = 0; x < 2; x++) g.strokeRect(x * 64 + (y % 2) * 32, y * 32, 64, 32); }
+    }, { repeat: [rx, ry] });
+    const bump = canvasTex(128, 128, (g, w, h) => {
+      g.fillStyle = '#c8c8c8'; g.fillRect(0, 0, w, h);
+      g.strokeStyle = '#404040'; g.lineWidth = 3;
+      for (let y = 0; y < 4; y++) { g.strokeRect(-2, y * 32, w + 4, 32); for (let x = 0; x < 2; x++) g.strokeRect(x * 64 + (y % 2) * 32, y * 32, 64, 32); }
+    }, { repeat: [rx, ry] });
+    return texMat(tex, { roughness: 0.62, envMapIntensity: 0.22, bumpMap: bump, bumpScale: 0.02 });
+  }
   return texMat(canvasTex(128, 128, (g, w, h) => {
     g.fillStyle = '#b2533a'; g.fillRect(0, 0, w, h);
     g.strokeStyle = 'rgba(240,220,200,.5)'; g.lineWidth = 2;

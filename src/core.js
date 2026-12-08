@@ -101,11 +101,15 @@ export class Sound {
     s.buffer = buf; f.type = 'bandpass'; f.frequency.value = freq; g.gain.value = vol;
     s.connect(f).connect(g).connect(c.destination); s.start(c.currentTime + delay);
   }
+  haptic(ms = 12) { try { if (navigator.vibrate) navigator.vibrate(ms); } catch {} }
   tick() { this.tone(880, 0.06, { vol: 0.08 }); }
-  muyu() { this.tone(560, 0.13, { type: 'triangle', vol: 0.35, slide: 0.72 }); this.noise(0.05, { vol: 0.2, freq: 900 }); }
+  step(soft = false) { this.noise(soft ? 0.045 : 0.038, { vol: soft ? 0.04 : 0.055, freq: (soft ? 520 : 1050) + Math.random() * 260 }); }
+  muyu() { this.tone(560, 0.13, { type: 'triangle', vol: 0.35, slide: 0.72 }); this.noise(0.05, { vol: 0.2, freq: 900 }); this.haptic(10); }
   qing() { this.tone(1046, 2.4, { vol: 0.16 }); this.tone(1568, 1.6, { vol: 0.07 }); this.tone(2093, 1.0, { vol: 0.04 }); }
-  bell() { this.tone(196, 3.2, { vol: 0.22 }); this.tone(392, 2.4, { vol: 0.1 }); this.tone(587, 1.6, { vol: 0.06 }); }
-  clack() { this.noise(0.07, { vol: 0.5, freq: 1400 }); this.noise(0.08, { vol: 0.45, freq: 1100, delay: 0.13 }); this.tone(300, 0.06, { type: 'square', vol: 0.05, delay: 0.13 }); }
+  bell() { this.tone(196, 3.2, { vol: 0.22 }); this.tone(392, 2.4, { vol: 0.1 }); this.tone(587, 1.6, { vol: 0.06 }); this.haptic(28); }
+  bless() { [261.6, 392, 523.3, 659.3, 784, 1046.5].forEach((f, i) => this.tone(f, 2.2 - i * 0.16, { vol: 0.085, delay: i * 0.09 })); this.haptic([18, 40, 24]); }
+  whisper() { [784, 987.8, 1174.7, 1568].forEach((f, i) => this.tone(f, 0.9, { vol: 0.065, delay: i * 0.07 })); }
+  clack() { this.noise(0.07, { vol: 0.5, freq: 1400 }); this.noise(0.08, { vol: 0.45, freq: 1100, delay: 0.13 }); this.tone(300, 0.06, { type: 'square', vol: 0.05, delay: 0.13 }); this.haptic(14); }
   splash() { this.noise(0.5, { vol: 0.25, freq: 3200 }); }
   chime() { [523, 659, 784, 1046].forEach((f, i) => this.tone(f, 0.6, { vol: 0.13, delay: i * 0.11 })); }
   whoosh() { this.noise(0.6, { vol: 0.18, freq: 600 }); }

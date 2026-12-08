@@ -370,6 +370,26 @@ export function buildLongshan() {
     route: ['wash', 'longmen', 'sanbao', 'guanyin', 'tiangong', 'mazu', 'wenchang', 'huatuo', 'guangong', 'yuelao', 'humen'],
     bounds: [-37.6, 23.6, -31, 58.6], spawn: { x: 0, z: 49.5, r: Math.PI }, board: { x: -7.5, z: 44.6, ry: 0.35 },
     note: '龍山寺已全面不點香，請以雙手合十參拜。',
+    sunbeams: [
+      { x: 0, y: 1.0, z: -2.2, topR: 1.8, botR: 4.5, height: 14.5, tiltX: 0.24, tiltZ: -0.18, color: 0xffe4a8, opacity: 0.22 },
+      { x: 0, y: 0.1, z: 20.2, topR: 1.5, botR: 3.8, height: 14, tiltX: 0.22, tiltZ: -0.16, color: 0xffe9b8, opacity: 0.18 },
+      { x: 0, y: 0.5, z: -23.5, topR: 1.6, botR: 3.9, height: 12.5, tiltX: 0.22, tiltZ: -0.14, color: 0xffe2a6, opacity: 0.18 },
+    ],
+    smokes: [
+      { x: 0, y: 2.75, z: 20.2, count: 32, height: 6.2, spread: 0.72, color: 0xf7f0e6 },
+    ],
+    lights: [
+      { x: 0, y: 4.6, z: -2.5, color: 0xffcf78, intensity: 3.2, dist: 20, always: true },
+      { x: 0, y: 4.2, z: 7.4, color: 0xffb34d, intensity: 2.6, dist: 18 },
+      { x: 0, y: 4.2, z: 36.2, color: 0xffae4a, intensity: 2.8, dist: 18 },
+      { x: 0, y: 5.0, z: 54.6, color: 0xffb654, intensity: 2.5, dist: 18 },
+      { x: 0, y: 4.0, z: -22.5, color: 0xffca72, intensity: 2.8, dist: 18, always: true },
+      { x: 14.7, y: 3.8, z: -22.5, color: 0xffc66e, intensity: 2.2, dist: 15, always: true },
+      { x: -14.7, y: 3.8, z: -22.5, color: 0xffc66e, intensity: 2.2, dist: 15, always: true },
+      { x: 17.5, y: 2.8, z: 6.0, color: 0xffcc58, intensity: 3.0, dist: 14, always: true },
+      { x: 16.4, y: 3.0, z: HZ, color: 0xffb858, intensity: 1.8, dist: 12 },
+      { x: -16.4, y: 3.0, z: HZ, color: 0xffb858, intensity: 1.8, dist: 12 },
+    ],
     animate(t) { waterTex.offset.y = (t * 0.6) % 1; },
   };
 }

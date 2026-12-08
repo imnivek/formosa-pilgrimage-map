@@ -42,25 +42,56 @@ export function openReading(g, rec) {
 // 版面（手機優先）：上緣一列是「離開｜這一站｜認識」，位置固定不會跳；下緣只留一句提示、一列可橫滑的祈願、
 // 一顆大的參拜鈕和一列次要動作，盡量不蓋住畫面中間的自己與神像。站點說明收進「認識」裡。
 export function openWorship(g, s, api) {
-  const el = document.getElementById('worship'); let n = 0, busy = false, kneeling = false, wish = '', canLeave = false;
+  const el = document.getElementById('worship'); let n = 0, busy = false, kneeling = false, wish = '', customText = '', canLeave = false, blessTimer = 0;
   const dots = [0, 1, 2].map(() => h('i')), said = h('p', { class: 'said' }, '合十，在心裡報上姓名，說出想說的話');
+  const blessBox = h('div', { class: 'w-blessing hidden' });
+  const showBlessing = (res) => {
+    if (!res) return;
+    clearTimeout(blessTimer);
+    blessBox.replaceChildren(
+      h('div', { class: 'wb-tag' }, `✨ ${res.speaker}・心語賜福`),
+      h('p', { class: 'wb-txt' }, res.text),
+    );
+    blessBox.classList.remove('hidden', 'out');
+    blessTimer = setTimeout(() => { blessBox.classList.add('out'); setTimeout(() => blessBox.classList.add('hidden'), 500); }, 7200);
+  };
   const say = (...kids) => said.replaceChildren(...kids);
   const lock = async (fn) => { if (busy) return; busy = true; el.classList.add('busy'); try { await fn(); } finally { busy = false; el.classList.remove('busy'); } };
   const bowText = h('span', {}), bowLabel = () => (n >= 3 ? '✅ 參拜圓滿' : (kneeling ? ['🙇 一叩首', '🙇 再叩首', '🙇 三叩首'] : ['🙏 一拜', '🙏 再拜', '🙏 三拜'])[n]);
   const paint = () => { bowText.textContent = bowLabel(); };
   const bowBtn = h('button', { class: 'btn primary w-bow', on: { click: () => { if (n >= 3) { if (canLeave) close(); return; } lock(async () => {
     n++; dots[n - 1].classList.add('on');
-    await api.bow(n); paint();
-    if (n === 3) { bowBtn.classList.add('done'); say(`參拜圓滿，功德 +10。${wish ? '已向' + s.title + '祈求「' + wish + '」。' : ''}`); g.ui.refreshMe(); g.save(); setTimeout(() => { canLeave = true; bowText.textContent = '✅ 參拜圓滿・離開'; }, 3400); }
+    await api.bow(n, wish, customText); paint();
+    if (n === 3) {
+      bowBtn.classList.add('done');
+      say(`參拜圓滿，功德 +10。${wish ? '已向' + s.title + '祈求「' + wish + '」。' : ''}`);
+      g.ui.refreshMe(); g.save();
+      if (api.blessingFor) setTimeout(() => showBlessing(api.blessingFor(wish, customText)), 850);
+      setTimeout(() => { canLeave = true; bowText.textContent = '✅ 參拜圓滿・離開'; }, 3400);
+    }
   }); } } }, bowText, h('span', { class: 'bows' }, dots));
   paint();
   const kneelBtn = h('button', { class: 'btn', on: { click: () => lock(async () => {
     kneeling = !kneeling; await api.kneel(kneeling); kneelBtn.textContent = kneeling ? '🧍 起身' : '🧎 跪拜'; if (n < 3) paint();
   }) } }, '🧎 跪拜');
+  // 心語祈願：直接向神明訴說心裡的話，化作金光飛向神龕並獲得神明感應回音
+  const talkInp = h('input', { class: 'w-inp', maxLength: 36, placeholder: `向${s.title}訴說心願…` });
+  const sendTalk = () => {
+    if (busy) return;
+    const txt = talkInp.value.trim();
+    if (!txt && !wish) { g.ui.toast('寫一句心裡的話，或先選一項祈願'); talkInp.focus(); return; }
+    customText = txt; talkInp.value = ''; talkRow.classList.add('hidden');
+    say(txt ? `心願化作微光升起：「${txt}」` : `心願化作微光升起：祈求${wish}`);
+    const res = api.whisper?.(wish, txt);
+    if (res) setTimeout(() => showBlessing(res), 1350);
+  };
+  talkInp.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); sendTalk(); } });
+  const talkRow = h('div', { class: 'w-talk hidden' }, talkInp, h('button', { class: 'btn gold', on: { click: sendTalk } }, '✨ 送上'));
+  const talkBtn = h('button', { class: 'btn', on: { click: () => { if (busy) return; g.sound.tick(); talkRow.classList.toggle('hidden'); if (!talkRow.classList.contains('hidden')) talkInp.focus(); } } }, '🕯️ 訴說心願');
   const toss = async () => { say('筊杯擲出……'); const k = await api.bwei(); say(h('b', {}, BWEI[k].name + '　'), BWEI[k].desc); return k; };
   const chips = h('div', { class: 'w-wish' }, h('span', { class: 'lab' }, '祈求'), WISHES.map((w) => h('button', { class: 'cp', on: { click: (e) => { wish = wish === w ? '' : w; chips.querySelectorAll('.cp').forEach((c) => c.classList.toggle('on', c === e.currentTarget && !!wish)); say(wish ? `心中默禱：祈求${wish}` : '合十，在心裡報上姓名，說出想說的話'); g.sound.tick(); } } }, w)));
-  const close = () => { if (busy) return; el.classList.add('hidden'); el.replaceChildren(); el.className = 'worship hidden'; document.body.classList.remove('worshiping'); g.input.enabled = true; api.close(); };
-  const extra = [];
+  const close = () => { if (busy) return; clearTimeout(blessTimer); el.classList.add('hidden'); el.replaceChildren(); el.className = 'worship hidden'; document.body.classList.remove('worshiping'); g.input.enabled = true; api.close(); };
+  const extra = [talkBtn];
   if (s.extras?.includes('bwei')) extra.push(h('button', { class: 'btn', on: { click: () => lock(toss) } }, '🌙 擲筊'));
   if (s.extras?.includes('lot')) extra.push(h('button', { class: 'btn', on: { click: () => lock(async () => {
     say('在心中默念姓名、生日、住址，以及想請示的一件事……');
@@ -80,7 +111,8 @@ export function openWorship(g, s, api) {
       h('button', { class: 'p-navb', on: { click: close } }, '‹ 離開'),
       h('div', { class: 'w-title' }, h('b', {}, s.title), h('small', {}, s.sub)),
       h('button', { class: 'p-navb', 'aria-label': '認識這一站', on: { click: () => { if (!busy) { g.sound.tick(); world.openShrine(g, g.scene.temple, s); } } } }, '📖 認識'))),
-    h('div', { class: 'w-bot' }, h('div', { class: 'w-in' }, said, chips, bowBtn, h('div', { class: 'w-more' }, kneelBtn, extra))));
+    blessBox,
+    h('div', { class: 'w-bot' }, h('div', { class: 'w-in' }, said, talkRow, chips, bowBtn, h('div', { class: 'w-more' }, kneelBtn, extra))));
   document.body.classList.add('worshiping'); g.input.enabled = false;
 }
 

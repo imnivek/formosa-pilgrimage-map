@@ -126,6 +126,20 @@ export function buildRoom(game) {
     heightAt: (x, z) => (x > FUTON[0] && x < FUTON[1] && z > FUTON[2] && z < FUTON[3] ? bedY : z > 5.9 ? -0.04 : 0),
     bounds: [-4.35, 4.35, -3.9, 5.6], spawn: { x: 0, z: 3.4, r: Math.PI }, wake: { x: -3.4, z: 2.5, r: Math.PI / 2 },
     cams: { 0: { h: 7.8, back: 7.6 } }, bend: 0, sky: 0xf9ead2, private: true,
+    sunbeams: [
+      { x: -3.2, y: 0.1, z: 0.2, topR: 0.7, botR: 2.1, height: 6.2, tiltX: 0.12, tiltZ: -0.58, color: 0xffe8b8, opacity: 0.22 },
+      { x: 0, y: 0.5, z: -3.2, topR: 0.8, botR: 1.9, height: 5.5, tiltX: 0.18, tiltZ: -0.12, color: 0xffe6a8, opacity: 0.18 },
+    ],
+    smokes: [
+      { x: 0, y: 1.25, z: -3.15, count: 16, height: 2.8, spread: 0.32, color: 0xfaf2e6 },
+    ],
+    lights: [
+      { x: 0, y: 2.1, z: -3.1, color: 0xffc870, intensity: 2.6, dist: 10, always: true },
+      { x: 4.1, y: 1.35, z: -1.78, color: 0xffd285, intensity: 1.8, dist: 8, always: true },
+      { x: -4.2, y: 2.2, z: 3.9, color: 0xffbd59, intensity: 1.9, dist: 10 },
+      { x: 4.2, y: 2.2, z: 3.9, color: 0xffbd59, intensity: 1.9, dist: 10 },
+      { x: 3.4, y: 1.1, z: 7.8, color: 0xffc468, intensity: 2.2, dist: 11 },
+    ],
     onEnter(sc) {
       const hr = +new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Taipei', hour: '2-digit', hour12: false }).format(new Date());
       const hi = hr < 5 ? '夜深了' : hr < 11 ? '早安' : hr < 18 ? '午安' : '晚安';
