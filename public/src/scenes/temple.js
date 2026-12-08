@@ -565,20 +565,71 @@ export class TempleScene {
       g.ui.toast(`${act.BWEI[k].name}｜${act.BWEI[k].desc}`);
     });
   }
-  // 從指定特寫鏡頭即時拍攝高畫質 3D 實景寫真（作為實景典藏圖的無縫備援）
+  // 從指定特寫鏡頭即時拍攝高畫質 3D 實景寫真（獨立 RenderTarget 離屏渲染，確保跨瀏覽器絕不黑屏）
   captureHeritagePhoto(s) {
     if (!s.cam) return '';
+    const r = this.game.renderer, W = 800, H = 450;
+    const prevRT = r.getRenderTarget(), prevAuto = r.autoClear;
+    const meVis = this.me.group.visible, bVis = this.beacon.visible, tVis = this.trail3D?.visible;
+    const oldBend = bend.value, oldSkyPos = this.skyDome.mesh.position.clone();
+    // 暫時把淡出的屋頂／藻井／鐘樓恢復 100% 不透明，拍起來才完整莊嚴
+    const savedFades = [];
+    for (const f of this.def.fades || []) {
+      for (const mesh of f.meshes) {
+        const mt = mesh.material;
+        savedFades.push([mt, mt.opacity, mt.depthWrite, mt.envMapIntensity, mt.roughness]);
+        mt.opacity = 1; mt.depthWrite = true;
+        if (mt.userData.env !== undefined) mt.envMapIntensity = mt.userData.env;
+        if (mt.userData.rough !== undefined) mt.roughness = mt.userData.rough;
+      }
+    }
+    let rt = null;
     try {
-      const r = this.game.renderer, snapCam = new THREE.PerspectiveCamera(s.cam.fov || 36, 16 / 9, 0.3, 250);
+      const snapCam = new THREE.PerspectiveCamera(s.cam.fov || 38, W / H, 0.25, 280);
       snapCam.position.set(...s.cam.p); snapCam.lookAt(...s.cam.t);
-      const meVis = this.me.group.visible, bVis = this.beacon.visible;
+      snapCam.updateMatrixWorld(true);
+      this.skyDome.mesh.position.copy(snapCam.position);
       this.me.group.visible = false; this.beacon.visible = false;
-      const oldBend = bend.value; bend.value = 0;
+      if (this.trail3D) this.trail3D.visible = false;
+      bend.value = 0;
+
+      rt = new THREE.WebGLRenderTarget(W, H, { type: THREE.UnsignedByteType, depthBuffer: true });
+      r.setRenderTarget(rt);
+      r.autoClear = true;
+      r.clear(true, true, true);
       r.render(this.scene, snapCam);
-      const url = this.game.canvas.toDataURL('image/jpeg', 0.9);
-      bend.value = oldBend; this.me.group.visible = meVis; this.beacon.visible = bVis;
-      return url;
+
+      const px = new Uint8Array(W * H * 4);
+      r.readRenderTargetPixels(rt, 0, 0, W, H, px);
+
+      // 線性色彩轉 sRGB 並垂直翻轉輸出成高畫質 JPEG
+      const lut = (this._srgbLut ||= Uint8Array.from({ length: 256 }, (_, i) => Math.min(255, Math.round(Math.pow((i / 255) * 1.08, 1 / 2.2) * 255))));
+      const c = document.createElement('canvas'); c.width = W; c.height = H;
+      const ctx = c.getContext('2d'), imgData = ctx.createImageData(W, H), dst = imgData.data;
+      for (let y = 0; y < H; y++) {
+        const srcRow = (H - 1 - y) * W * 4, dstRow = y * W * 4;
+        for (let x = 0; x < W * 4; x += 4) {
+          dst[dstRow + x] = lut[px[srcRow + x]];
+          dst[dstRow + x + 1] = lut[px[srcRow + x + 1]];
+          dst[dstRow + x + 2] = lut[px[srcRow + x + 2]];
+          dst[dstRow + x + 3] = 255;
+        }
+      }
+      ctx.putImageData(imgData, 0, 0);
+      return c.toDataURL('image/jpeg', 0.92);
     } catch { return ''; }
+    finally {
+      r.setRenderTarget(prevRT); r.autoClear = prevAuto;
+      rt?.dispose();
+      bend.value = oldBend; this.skyDome.mesh.position.copy(oldSkyPos);
+      this.me.group.visible = meVis; this.beacon.visible = bVis;
+      if (this.trail3D) this.trail3D.visible = tVis;
+      for (const [mt, op, dw, env, rough] of savedFades) {
+        mt.opacity = op; mt.depthWrite = dw;
+        if (env !== undefined) mt.envMapIntensity = env;
+        if (rough !== undefined) mt.roughness = rough;
+      }
+    }
   }
   // 古蹟細節特寫賞析：鏡頭推近建築國寶、柔焦背景並打開實景典藏賞析卡
   inspectHeritage(s) {
