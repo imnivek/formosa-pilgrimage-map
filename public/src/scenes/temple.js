@@ -19,6 +19,8 @@ import { applyEnv, prop } from '../models.js';
 import * as perform from '../perform.js';
 import { openPractice } from '../practice.js';
 import * as world from '../world.js';
+import { MOODS, MOOD_ORDER, defaultMood, createSkyDome, createMotes, createSunbeam, createIncenseSmoke, spawnBlessingAura, spawnPrayerOrb, spawnFootstepPuff } from '../atmosphere.js';
+import { deityBlessing } from '../blessings.js';
 
 // 表情對應的身體動作（自己與其他信眾共用）
 const EMOTE_ACT = { '👋': 'wave', '👏': 'clap', '🎉': 'cheer', '😊': 'nod', '感恩': 'nod' };
@@ -34,10 +36,11 @@ export class TempleScene {
   constructor(game, def, temple) {
     this.game = game; this.def = def; this.temple = temple; this.room = def.private ? '' : 'temple:' + temple.id;
     const scene = (this.scene = new THREE.Scene()), sky = def.sky ?? 0xcfeaf7;
-    scene.background = new THREE.Color(sky); scene.fog = new THREE.Fog(sky, 70, 170);
+    scene.background = new THREE.Color(sky); scene.fog = new THREE.FogExp2(sky, def.private ? 0.0052 : 0.0044);
     this.camera = new THREE.PerspectiveCamera(42, 1, 0.5, 400);
     applyEnv(scene);
-    scene.add(new THREE.HemisphereLight(0xfff6e6, 0x9a8a78, 1.55));
+    this.skyDome = createSkyDome(); scene.add(this.skyDome.mesh);
+    this.hemi = new THREE.HemisphereLight(0xfff6e6, 0x9a8a78, 1.55); scene.add(this.hemi);
     const sun = (this.sun = new THREE.DirectionalLight(0xfff1dc, 2.1));
     sun.castShadow = true; sun.shadow.mapSize.set(game.mobile ? 1024 : 2048, game.mobile ? 1024 : 2048);
     Object.assign(sun.shadow.camera, { left: -40, right: 40, top: 40, bottom: -40, near: 1, far: 160 });
@@ -50,6 +53,20 @@ export class TempleScene {
     const rimL = (this.rimL = new THREE.SpotLight(0xffc98a, 0, 16, 0.75, 0.8, 1.1));
     scene.add(key, key.target, rimL, rimL.target);
     scene.add(def.group);
+
+    // 世界級光影氛圍層：浮動金光微塵、丁達爾聖光柱、裊裊香煙、燈籠／神龕暖點光
+    this.motes = createMotes({ count: game.mobile ? 68 : 120, radius: def.private ? 14 : 28, height: def.private ? 6.5 : 11 });
+    scene.add(this.motes.points);
+    this.sunbeams = (def.sunbeams || []).map((cfg) => { const b = createSunbeam(cfg); scene.add(b.mesh); return b; });
+    this.smokes = (def.smokes || []).map((cfg) => { const s = createIncenseSmoke(cfg.x, cfg.y, cfg.z, cfg); scene.add(s.points); return s; });
+    this.warmLights = (def.lights || []).map((cfg, i) => {
+      const l = new THREE.PointLight(cfg.color ?? 0xffb85c, cfg.intensity ?? 2.4, cfg.dist ?? 15, 1.5);
+      l.position.set(cfg.x, cfg.y, cfg.z); scene.add(l);
+      return { light: l, base: cfg.intensity ?? 2.4, always: !!cfg.always, phase: i * 1.9 };
+    });
+    this.moodId = game.profile.mood || defaultMood();
+    this.sunOff = new THREE.Vector3(28, 52, 30);
+    this.vel = { x: 0, z: 0 }; this.stepT = 0; this.lean = 0;
 
     this.level = def.spawn.level || 0;
     this.H = (x, z, lv = this.level) => (def.heightAt ? def.heightAt(x, z, lv) : 0);
@@ -142,9 +159,44 @@ export class TempleScene {
     if (def.note) this.after(1, () => { if (this.mode === 'intro') this.pendingNote = def.note; else game.ui.toast(def.note); });   // 開場介紹播放中就等播完再說
     if (!def.private && !this.stations.some((s) => s.rite === 'enter')) this.after(14, () => world.rite(game, 'enter'));
     def.onEnter?.(this);
+    this.setMood(game.profile.mood || this.moodId, true);
     this.sceneMusic();
     if (!game.profile.hintView) { game.profile.hintView = true; game.save(); this.after(5, () => game.ui.toast('👆 拖曳畫面可以轉動視角，雙指或滾輪拉近拉遠，連點兩下回正')); }
     this.guide();
+  }
+  setMood(id, instant = false) {
+    const m = MOODS[id] || MOODS.morning;
+    this.moodId = m.id; this.game.profile.mood = m.id; this.game.save();
+    this.game.ui.refreshMood?.(m);
+    this.game.fx?.setMood({ bloomStr: m.bloomStr, bloomThresh: m.bloomThresh, vignette: m.id === 'night' ? 0.34 : 0.22, warmth: m.id === 'sunset' ? 0.09 : m.id === 'morning' ? 0.05 : m.id === 'night' ? -0.02 : 0.02, exposure: m.exposure });
+    if (instant) this.applyMood(1);
+  }
+  cycleMood() {
+    const next = MOOD_ORDER[(MOOD_ORDER.indexOf(this.moodId) + 1) % MOOD_ORDER.length];
+    this.setMood(next, false);
+    const m = MOODS[next];
+    this.game.ui.toast(`${m.icon} 光影氛圍：${m.label}`);
+  }
+  applyMood(k) {
+    const m = MOODS[this.moodId] || MOODS.morning, u = this.skyDome.uniforms;
+    u.uZenith.value.lerp(_c1.set(m.zenith), k);
+    u.uHorizon.value.lerp(_c2.set(m.horizon), k);
+    u.uGround.value.lerp(_c3.set(m.ground), k);
+    u.uSunColor.value.lerp(_c4.set(m.sunColor), k);
+    u.uNight.value += ((m.id === 'night' ? 1 : 0) - u.uNight.value) * k;
+    this.sunOff.lerp(_v1.set(...m.sunPos), k);
+    u.uSunDir.value.copy(this.sunOff).normalize();
+    this.scene.background.lerp(_c5.set(m.fog), k);
+    this.scene.fog.color.copy(this.scene.background);
+    this.sun.color.lerp(_c4.set(m.sunColor), k);
+    this.sun.intensity += (m.sunInt - this.sun.intensity) * k;
+    this.hemi.color.lerp(_c1.set(m.hemiSky), k);
+    this.hemi.groundColor.lerp(_c2.set(m.hemiGnd), k);
+    this.hemi.intensity += (m.hemiInt - this.hemi.intensity) * k;
+    this.scene.environmentIntensity += (m.envInt - this.scene.environmentIntensity) * k;
+    this.motes.uniforms.uColor.value.lerp(_c3.set(m.moteColor), k);
+    this.motes.uniforms.uOpacity.value += ((m.id === 'night' ? 0.92 : 0.72) - this.motes.uniforms.uOpacity.value) * k;
+    for (const b of this.sunbeams) b.uniforms.uOpacity.value += (b.baseOp * (m.rayOp / 0.22) - b.uniforms.uOpacity.value) * k;
   }
   exit() {
     this.introEnd?.(); this.seek = null;
@@ -331,19 +383,45 @@ export class TempleScene {
     this.mode = 'worship'; this.wst = s; this.pos.x = s.x; this.pos.z = s.z; this.rot = s.face ?? Math.PI; this.praying = true;
     this.wview = this.pickView('worship', s);
     g.ui.showStation(null); g.ui.guide(''); g.labelsHidden = true; g.sound.qing();
+    const deityKey = world.stationDeities(this.temple, s)[0] || s.id;
+    const shrineCenter = () => {
+      if (s.statue) { const bx = _box.setFromObject(s.statue); if (!bx.isEmpty()) return bx.getCenter(new THREE.Vector3()); }
+      return s.look ? new THREE.Vector3(...s.look) : new THREE.Vector3(s.x + Math.sin(s.face ?? Math.PI) * 5, this.y + 2.6, s.z + Math.cos(s.face ?? Math.PI) * 5);
+    };
     act.openWorship(g, s, {
-      bow: (n) => new Promise((res) => {
+      bow: (n, wish = '', customText = '') => new Promise((res) => {
         if (s.rite === 'incense' && m.stance === 'stand' && m.has('incense')) m.play('incense', { then: res }); else m.bow(res);   // 拜天公：雙手舉到額前再拜
         say('bow');
         if (n === 3) {
-          g.sound.bell(); g.profile.stats.pray++; g.addMerit(10, false); this.complete(s.id); if (this.seek === s) this.seek = null;
-          this.after(0.6, () => { s.statue?.userData.deity?.bless(); this.blessShot(s); });
+          g.sound.bell(); this.after(0.45, () => g.sound.bless());
+          g.profile.stats.pray++; g.addMerit(10, false); this.complete(s.id); if (this.seek === s) this.seek = null;
+          this.after(0.55, () => {
+            s.statue?.userData.deity?.bless(); this.blessShot(s);
+            g.fx?.pulseBlessing?.();
+            spawnBlessingAura(this, shrineCenter(), s.statue ? 1.55 : 1.8);
+          });
           // 這一殿供奉的神明收進圖鑑；第一次站著拜、跪著拜各有一張科儀小卡
           const kneel = m.stance === 'kneel';
           this.after(1.4, () => { world.meet(g, world.stationDeities(this.temple, s)); g.quest.on('pray'); });
           this.after(5.6, () => world.rite(g, kneel ? 'kneel' : 'bow')); if (s.rite) this.after(9.4, () => world.rite(g, s.rite));
         } else g.sound.muyu();
       }),
+      whisper: (wish = '', customText = '') => {
+        g.sound.whisper();
+        this.me.group.updateMatrixWorld(true);
+        const from = this.me.handPos('L', new THREE.Vector3()).add(this.me.handPos('R', new THREE.Vector3())).multiplyScalar(0.5);
+        from.y += 0.25;
+        const to = shrineCenter();
+        spawnPrayerOrb(this, from, to);
+        this.after(1.3, () => {
+          s.statue?.userData.deity?.bless();
+          g.fx?.pulseBlessing?.();
+          spawnBlessingAura(this, to, 1.25);
+          g.sound.bless();
+        });
+        return deityBlessing(deityKey, s.title, wish, customText);
+      },
+      blessingFor: (wish = '', customText = '') => deityBlessing(deityKey, s.title, wish, customText),
       kneel: (on) => new Promise((res) => m.kneel(on, res)),
       bwei: () => { say('throw'); this.after(4.5, () => world.rite(g, 'bwei')); return perform.throwBwei(this); },
       lot: () => { this.after(6, () => world.rite(g, 'lot')); return perform.shakeLot(this); },
@@ -411,24 +489,35 @@ export class TempleScene {
     }
     this.orbT = Math.max(0, this.orbT - dt);
 
-    // 移動（方向以目前的鏡頭為準：往上推＝往畫面深處走）
+    // 移動（平滑加減速慣性、細微過彎傾角、柔和腳步聲與微塵）
     let moving = false;
     if (this.mode === 'walk') {
       const v0 = game.input.get(), cy = Math.cos(this.orbA.yaw), sy = Math.sin(this.orbA.yaw), v = { x: v0.x * cy + v0.y * sy, y: -v0.x * sy + v0.y * cy };
-      if (v0.x || v0.y) {
-        const sp = 5.4 * Math.min(1, Math.hypot(v.x, v.y)) * dt, len = Math.hypot(v.x, v.y);
-        const dx = (v.x / len) * sp, dz = (v.y / len) * sp;
-        if (!this.blocked(pos.x + dx, pos.z)) pos.x += dx;
-        if (!this.blocked(pos.x, pos.z + dz)) pos.z += dz;
-        const target = Math.atan2(v.x, v.y); let d = target - this.rot; d = Math.atan2(Math.sin(d), Math.cos(d)); this.rot += d * Math.min(1, dt * 14);
+      const mag = Math.min(1, Math.hypot(v0.x, v0.y));
+      const tvx = mag ? (v.x / Math.hypot(v.x, v.y)) * 5.6 * mag : 0;
+      const tvz = mag ? (v.y / Math.hypot(v.x, v.y)) * 5.6 * mag : 0;
+      const accel = mag ? Math.min(1, dt * 13) : Math.min(1, dt * 16);
+      this.vel.x += (tvx - this.vel.x) * accel; this.vel.z += (tvz - this.vel.z) * accel;
+      const spd = Math.hypot(this.vel.x, this.vel.z);
+      if (spd > 0.12) {
+        const dx = this.vel.x * dt, dz = this.vel.z * dt;
+        if (!this.blocked(pos.x + dx, pos.z)) pos.x += dx; else this.vel.x *= 0.2;
+        if (!this.blocked(pos.x, pos.z + dz)) pos.z += dz; else this.vel.z *= 0.2;
+        const target = Math.atan2(this.vel.x, this.vel.z); let d = target - this.rot; d = Math.atan2(Math.sin(d), Math.cos(d));
+        this.rot += d * Math.min(1, dt * 14);
+        this.lean += (clamp(-d * 0.22, -0.14, 0.14) - this.lean) * Math.min(1, dt * 10);
         moving = true;
+        if ((this.stepT += dt * (spd / 5.4)) > 0.34) {
+          this.stepT = 0; game.sound.step(!!def.private);
+          if (!game.mobile || Math.random() < 0.6) spawnFootstepPuff(this, pos.x, this.y, pos.z);
+        }
         for (const l of def.links || []) if (l.to !== this.level && inBox(pos.x, pos.z, l.box)) { this.level = l.to; break; }
-      }
+      } else { this.vel.x = this.vel.z = 0; this.lean += (0 - this.lean) * Math.min(1, dt * 10); }
       // 站點偵測（只看同一樓層）
       let best = null, bd = 1e9;
       for (const s of this.stations) { if (s.level !== this.level) continue; const d = Math.hypot(pos.x - s.x, pos.z - s.z); if (d < s.r && d < bd) { best = s; bd = d; } }
       this.setStation(best);
-    }
+    } else { this.vel.x = this.vel.z = 0; this.lean *= 0.85; }
     this.moving = moving;
     // 站著發呆久了會換個小動作（左右張望、伸伸手），不會一直是同一個呼吸循環
     if (this.mode === 'walk' && !moving && !this.praying) { if ((this.idleT = (this.idleT || 0) + dt) > (this.idleN ||= 8)) { this.idleT = 0; this.idleN = 9 + Math.random() * 8; if (this.me.has('idle2')) { this.me.play('idle2', { fade: 0.3 }); this.loose = true; } } } else this.idleT = 0;
@@ -436,7 +525,7 @@ export class TempleScene {
     const m = this.me, gy = this.H(pos.x, pos.z); this.y += (gy - this.y) * Math.min(1, dt * 16);
     const y = this.y, sitting = m.stance === 'sit';
     this.sitY = (this.sitY || 0) + ((sitting ? SIT_Y : 0) - (this.sitY || 0)) * Math.min(1, dt * 7);
-    m.group.position.set(pos.x, y + this.sitY, pos.z); m.group.rotation.y = this.rot; m.update(dt, moving, this.praying);
+    m.group.position.set(pos.x, y + this.sitY, pos.z); m.group.rotation.set(0, this.rot, this.lean); m.update(dt, moving, this.praying);
     this.meLabel.pos.set(pos.x, y + 1.85, pos.z);
     if (this.bub) { this.bub.pos.set(pos.x, y + 2.35, pos.z); if ((this.bubT -= dt) <= 0) { game.labels.remove(this.bub); this.bub = null; } }
     // 雙手捧著的東西（籤筒、蓮花燈）跟著兩手中點走
@@ -520,7 +609,10 @@ export class TempleScene {
       tp = _a.set(pos.x + fx * d + fz * pv.side, y + (P ? 2.5 : 2.0) + pv.up, pos.z + fz * d - fx * pv.side); tl = _b.set(pos.x + fx * 0.3, y + (P ? 0.1 : 0.3), pos.z + fz * 0.3); fov = P ? 58 : 44;
     } else {
       const c = def.cams?.[this.level] || {}, h = (c.h ?? 14.5) * (P ? 1.31 : 1), b = (c.back ?? 13.5) * (P ? 1.185 : 1);
-      tp = _a.set(pos.x, y + h, pos.z + b); tl = _b.set(pos.x, y + 1.0, pos.z - 1.2); fov = P ? 50 : 42; bendT = def.bend ?? 0.0016; speed = 5;
+      const leadX = this.vel.x * 0.28, leadZ = this.vel.z * 0.28;
+      const breath = Math.sin(this.t * 1.15) * 0.06;
+      tp = _a.set(pos.x + leadX * 0.65, y + h + breath, pos.z + b + leadZ * 0.65);
+      tl = _b.set(pos.x + leadX, y + 1.0, pos.z - 1.2 + leadZ); fov = P ? 50 : 42; bendT = def.bend ?? 0.0016; speed = 5.4;
     }
     // 套用使用者自己轉的視角：整組鏡頭繞著人（參拜時是人與神像之間）旋轉、俯仰、拉近拉遠
     if (!this.focus && (orb.yaw || orb.pitch || orb.zoom !== 1)) {
@@ -536,7 +628,19 @@ export class TempleScene {
     cam.position.copy(this.camPos); cam.lookAt(this.camLook);
     if (Math.abs(cam.fov - fov) > 0.05) { cam.fov += (fov - cam.fov) * Math.min(1, dt * 3); cam.updateProjectionMatrix(); }
     bend.value += (bendT - bend.value) * Math.min(1, dt * 3);
-    this.sun.position.set(pos.x + 28, y + 52, pos.z + 30); this.sun.target.position.set(pos.x, y, pos.z);
+    // 四時天空光影、金光微塵、香煙與燈火搖曳更新
+    this.applyMood(Math.min(1, dt * 2.2));
+    this.skyDome.mesh.position.copy(cam.position); this.skyDome.uniforms.uTime.value = this.t;
+    this.motes.update(this.t, pos.x, y, pos.z);
+    for (const b of this.sunbeams) b.uniforms.uTime.value = this.t;
+    for (const sm of this.smokes) sm.update(this.t);
+    const mood = MOODS[this.moodId] || MOODS.morning;
+    for (const wl of this.warmLights) {
+      const flick = 0.90 + 0.10 * Math.sin(this.t * 3.1 + wl.phase) * Math.cos(this.t * 5.3 + wl.phase * 1.7);
+      const scale = wl.always ? Math.max(0.75, mood.lanternInt * 0.45) : mood.lanternInt;
+      wl.light.intensity = wl.base * scale * flick;
+    }
+    this.sun.position.set(pos.x + this.sunOff.x, y + this.sunOff.y, pos.z + this.sunOff.z); this.sun.target.position.set(pos.x, y, pos.z);
     // 參拜、修行時鏡頭很近，把陽光的陰影範圍縮到身邊，影子邊緣才不會一格一格的
     const half = worship || practice ? 16 : 40;
     if (this.sunHalf !== half) { this.sunHalf = half; const sc = this.sun.shadow.camera; sc.left = sc.bottom = -half; sc.right = sc.top = half; sc.updateProjectionMatrix(); }
@@ -571,7 +675,8 @@ export class TempleScene {
   }
 }
 const _a = new THREE.Vector3(), _b = new THREE.Vector3(), _c = new THREE.Vector3(), _d = new THREE.Vector3();
-const _e = new THREE.Vector3(), _f = new THREE.Vector3(), _g = new THREE.Vector3(), _h = new THREE.Vector3(), _ax = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0);
+const _e = new THREE.Vector3(), _f = new THREE.Vector3(), _g = new THREE.Vector3(), _h = new THREE.Vector3(), _ax = new THREE.Vector3(), _v1 = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0);
+const _c1 = new THREE.Color(), _c2 = new THREE.Color(), _c3 = new THREE.Color(), _c4 = new THREE.Color(), _c5 = new THREE.Color();
 const _q = new THREE.Quaternion(), _q2 = new THREE.Quaternion(), _ray = new THREE.Raycaster(), _rd = new THREE.Vector3(), _box = new THREE.Box3();
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 // 布告欄：兩根木柱、小屋簷、貼著幾張公告的木板（正面朝 +z）

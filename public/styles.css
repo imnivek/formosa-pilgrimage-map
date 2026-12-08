@@ -324,3 +324,40 @@ body.mode-map.has-quest .guide { display: none; }   /* 地圖上任務列已經�
 @media (max-height: 480px) and (orientation: landscape) { .w-wish { display: none; } .w-bow { min-height: 48px; } }
 body.intro-on #toasts, body.intro-on .joy, body.intro-on .card { display: none !important; }
 .p-del.sure { width: auto; padding: 0 12px; border-radius: 99px; background: var(--red); color: #fff; }
+
+/* ══════════ 電影級質感與神明交流升級 ══════════ */
+body.mode-map #btn-mood { display: none; }
+#btn-mood .m-ic { font-size: 21px; line-height: 1.1; }
+.chip, .hud-btns button, .card, .quest, .title-box {
+  backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+}
+.chip, .hud-btns button { border: 1px solid rgba(255, 255, 255, .75); transition: transform .15s ease, box-shadow .2s ease; }
+.hud-btns button:hover { box-shadow: 0 4px 14px rgba(74, 44, 26, .28); }
+.title-box { border: 2px solid rgba(255, 234, 178, .9); box-shadow: 0 18px 50px rgba(74, 44, 26, .34), 0 0 0 1px rgba(217, 164, 65, .35) inset; }
+
+/* 神明感應・心語賜福浮動捲軸 */
+.w-blessing {
+  align-self: center; max-width: min(500px, calc(100vw - 28px)); margin: auto 14px 12px;
+  padding: 16px 20px; border-radius: 22px; text-align: center; pointer-events: auto;
+  background: linear-gradient(155deg, rgba(46, 22, 12, .84), rgba(86, 38, 18, .76));
+  border: 1.5px solid rgba(246, 217, 138, .72);
+  box-shadow: 0 12px 36px rgba(0, 0, 0, .42), 0 0 28px rgba(246, 217, 138, .24);
+  backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+  color: #fff8ea; animation: blessIn .55s cubic-bezier(.22, 1, .36, 1);
+  transition: opacity .5s ease, transform .5s ease;
+}
+.w-blessing.out { opacity: 0; transform: translateY(-10px); }
+.w-blessing .wb-tag { font: 700 12px/1.2 var(--serif); letter-spacing: .16em; color: var(--gold-l); margin-bottom: 6px; }
+.w-blessing .wb-txt { margin: 0; font: 500 clamp(15px, 4vw, 18px)/1.7 var(--serif); letter-spacing: .04em; text-shadow: 0 1px 6px rgba(0, 0, 0, .45); }
+@keyframes blessIn { from { opacity: 0; transform: translateY(14px) scale(.96); } }
+
+/* 訴說心願輸入列 */
+.w-talk { display: flex; gap: 8px; margin: 0 0 10px; animation: rise .2s; }
+.w-talk .w-inp {
+  flex: 1; min-width: 0; padding: 10px 14px; border-radius: 14px;
+  border: 1.5px solid rgba(246, 217, 138, .65); background: rgba(255, 248, 234, .95);
+  color: var(--ink); font-size: 15px; outline: none;
+}
+.w-talk .w-inp:focus { border-color: var(--gold-l); box-shadow: 0 0 0 3px rgba(246, 217, 138, .28); }
+.w-talk .btn { flex: 0 0 auto; min-height: 44px; padding: 0 16px; }
+

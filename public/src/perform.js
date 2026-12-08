@@ -25,7 +25,20 @@ export function throwBwei(sc) {
     const S = 1.25, pair = ['L', 'R'].map((side) => { const b = prop('bwei', S); me.hold(side, b, 0, -0.1, 0.03); b.rotation.z = Math.PI / 2; return b; });
     me.play('throw'); g.sound.whoosh();
     let landed = 0;
-    const finish = () => { g.profile.stats.bwei++; g.save(); sc.after(0.4, () => resolve(key)); sc.after(1.9, () => { sc.focus = null; }); };
+    const finish = () => {
+      g.profile.stats.bwei++; g.save();
+      if (key === 'sheng') {
+        const mid = pair[0].position.clone().add(pair[1].position).multiplyScalar(0.5);
+        g.sound.chime(); g.fx?.pulseBlessing?.();
+        const rMat = patch(new THREE.MeshBasicMaterial({ color: 0xffdf7a, transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }));
+        const ring = new THREE.Mesh(new THREE.RingGeometry(0.15, 0.28, 32), rMat);
+        ring.rotation.x = -Math.PI / 2; ring.position.set(mid.x, sc.H(mid.x, mid.z) + 0.04, mid.z); ring.userData.keep = true;
+        sc.scene.add(ring);
+        let rt = 0;
+        sc.tick((dt) => { rt += dt; const k = rt / 1.1; ring.scale.setScalar(1 + k * 4.2); rMat.opacity = Math.max(0, 0.85 * (1 - k)); if (k < 1) return false; sc.scene.remove(ring); ring.geometry.dispose(); rMat.dispose(); return true; });
+      }
+      sc.after(0.4, () => resolve(key)); sc.after(1.9, () => { sc.focus = null; });
+    };
     sc.after(1.08, () => {   // 動作第 27 格左右鬆手
       const dir = dirOf(sc.rot), side = sideOf(dir);
       pair.forEach((b, i) => {
@@ -48,7 +61,7 @@ export function throwBwei(sc) {
           p.addScaledVector(vel, dt); b.rotateOnWorldAxis(axis, spin * dt);
           if (p.y <= fy + 0.06 && vel.y < 0) {
             p.y = fy + 0.06;
-            if (bounces++ === 0) { g.sound.noise(0.07, { vol: 0.5, freq: 1400 - i * 250 }); vel.y *= -0.36; vel.x *= 0.45; vel.z *= 0.45; spin *= 0.55; }
+            if (bounces++ === 0) { g.sound.noise(0.07, { vol: 0.5, freq: 1400 - i * 250 }); g.sound.haptic(12); vel.y *= -0.36; vel.x *= 0.45; vel.z *= 0.45; spin *= 0.55; }
             else { g.sound.noise(0.05, { vol: 0.3, freq: 1100 }); q0.copy(b.quaternion); settle = 0; }
           }
           return false;
@@ -98,17 +111,19 @@ export function shakeLot(sc) {
   });
 }
 
-// 供燈／奉獻：雙手捧起道具舉過眉
+// 供燈／奉獻：雙手捧起道具舉過眉，蓮花燈附帶柔和暖金點光映照信眾臉龐
 export function offer(sc, name = 'lotus_lamp') {
   return new Promise((resolve) => {
-    const o = prop(name, 1.25); sc.scene.add(o);
+    const o = prop(name, 1.25);
+    const glowL = new THREE.PointLight(0xffcf6e, 3.6, 8, 1.5); glowL.position.y = 0.2; o.add(glowL);
+    sc.scene.add(o);
     const c = { obj: o, y: 0.02, fwd: 0.03, tilt: 0 }; sc.carried.push(c);
     sc.game.sound.chime();
     sc.me.play('offer', { then: () => { sc.carried = sc.carried.filter((x) => x !== c); o.parent?.remove(o); resolve(); } });
   });
 }
 
-// 淨手：彎身搓手，水花四濺
+// 淨手：彎身搓手，水花四濺＋清涼水波紋
 let dropGeo = null, dropMat = null;
 export function wash(sc) {
   return new Promise((resolve) => {
@@ -117,11 +132,16 @@ export function wash(sc) {
     const spawn = () => {
       sc.me.group.updateMatrixWorld(true);
       const at = sc.me.handPos('L', V()).add(sc.me.handPos('R', V())).multiplyScalar(0.5);
-      for (let i = 0; i < 7; i++) {
+      for (let i = 0; i < 8; i++) {
         const d = new THREE.Mesh(dropGeo, dropMat); d.position.copy(at); d.userData.keep = true; sc.scene.add(d);
         const vel = V((Math.random() - 0.5) * 1.6, 0.8 + Math.random() * 1.2, (Math.random() - 0.5) * 1.6); let t = 0;
         sc.tick((dt) => { t += dt; vel.y -= 9.8 * dt; d.position.addScaledVector(vel, dt); if (t < 0.55) return false; sc.scene.remove(d); return true; });
       }
+      const rMat = patch(new THREE.MeshBasicMaterial({ color: 0xcff2ff, transparent: true, opacity: 0.6, depthWrite: false, side: THREE.DoubleSide }));
+      const rip = new THREE.Mesh(new THREE.RingGeometry(0.08, 0.14, 24), rMat);
+      rip.rotation.x = -Math.PI / 2; rip.position.set(at.x, sc.H(at.x, at.z) + 0.05, at.z); rip.userData.keep = true; sc.scene.add(rip);
+      let rt = 0;
+      sc.tick((dt) => { rt += dt; const k = rt / 0.7; rip.scale.setScalar(1 + k * 3.2); rMat.opacity = Math.max(0, 0.6 * (1 - k)); if (k < 1) return false; sc.scene.remove(rip); rip.geometry.dispose(); rMat.dispose(); return true; });
     };
     for (let i = 0; i < 5; i++) sc.after(0.15 + i * 0.25, spawn);
     sc.me.play('wash', { repeat: 3, then: resolve });

@@ -5,6 +5,7 @@ import { buildCharacter } from '../character.js';
 import { TEMPLES, COAST, ISLETS, PEAKS, RING, HSR_FROM, TRANSPORTS, project, distanceKm, templeById } from '../data.js';
 import * as act from '../activities.js';
 import { applyEnv, kit, recolor } from '../models.js';
+import { createOcean, createMotes } from '../atmosphere.js';
 
 const KM = 11.1; // 1 場景單位 ≈ 11.1 公里
 const OFFSET = { xingtian: [0.5, -1.5], longshan: [-0.9, 0.35] }; // 臺北兩廟太近，圖示稍微錯開
@@ -50,7 +51,8 @@ export class MapScene {
       const g = new THREE.ExtrudeGeometry(shapeOf(k), { depth, bevelEnabled: !!bevel, bevelSize: 0.14, bevelThickness: 0.14, bevelSegments: 3, curveSegments: 4 });
       g.rotateX(-Math.PI / 2); const m = new THREE.Mesh(g, mat(color)); m.position.y = y; m.receiveShadow = true; scene.add(m); return m;
     };
-    const sea = new THREE.Mesh(new THREE.PlaneGeometry(600, 600), mat(0x4fbbe6)); sea.rotation.x = -Math.PI / 2; sea.position.y = -0.3; sea.receiveShadow = true; scene.add(sea);
+    this.ocean = createOcean(); scene.add(this.ocean.mesh);
+    this.motes = createMotes({ count: 60, radius: 24, height: 7, color: 0xfff3c4, size: 0.28 }); scene.add(this.motes.points);
     land(1.1, 0.02, -0.28, 0x7fd4ee); land(1.045, 0.18, -0.26, 0xf6e6b4); land(1, 0.5, -0.04, 0x9cdc7c, true);
     this.landY = 0.6;
     for (const [lo, la, r] of ISLETS) {
@@ -298,6 +300,7 @@ export class MapScene {
   }
   update(dt) {
     this.t += dt; const { game } = this;
+    this.ocean?.update(this.t); this.motes?.update(this.t, this.target.x, 0.5, this.target.z);
     for (const c of this.clouds) { c.position.x += c.userData.v * dt; if (c.position.x > 30) c.position.x = -30; }
     for (const m of this.markers.values()) { const s = 1 + (this.sel === m.t ? 0.18 : 0.06) * Math.sin(this.t * 3 + m.p.x); m.ring.scale.setScalar(s * (this.sel === m.t ? 1.25 : 1)); if (m.model) m.model.position.y = m.open ? Math.abs(Math.sin(this.t * 2 + m.p.z)) * 0.08 : 0; }
     this.avatar.update(dt, false, false);
