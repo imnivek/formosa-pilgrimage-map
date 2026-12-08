@@ -210,6 +210,9 @@ export function buildLongshan() {
     }
     Bm(5.3, 6.5, -3.2, 2.7);
     put(offeringTable(4.2), 0, by, -1.2); B(-2.3, 2.3, -1.9, -0.5);
+    // 正殿供桌右側也擺設實體大籤筒，讓正殿求籤更有儀式感
+    S.add(box(0.85, 0.85, 0.75, C.wood(), 3.0, by + 0.425, -1.2)); S.add(box(0.95, 0.07, 0.85, C.gold(), 3.0, by + 0.88, -1.2));
+    const mainLot = prop('lot_tube', 2.1); mainLot.position.set(3.0, by + 0.92, -1.2); S.add(mainLot); B(2.5, 3.5, -1.65, -0.75);
     sign(0, 0, at(plaque('圓通寶殿', { w: 3.6, h: 0.95 }), 0, by + 5.0, 7.2), at(lantern(0.45), 3.6, by + 4.6, 7.4), at(lantern(0.45), -3.6, by + 4.6, 7.4));
   }
 
@@ -324,26 +327,26 @@ export function buildLongshan() {
 
   // ───────── 站點 ─────────
   const N = Math.PI, E = Math.PI / 2;
-  const rear = (id, title, sub, x, info, extras = ['bwei']) => ({ id, kind: 'deity', title, sub, x, z: -20.4, r: 1.9, face: N, look: [x, 3.4, -27.2], statue: D[id], info, extras });
+  const rear = (id, title, sub, x, info, extras = ['lot', 'bwei']) => ({ id, kind: 'deity', title, sub, x, z: -20.4, r: 1.9, face: N, look: [x, 3.4, -27.2], statue: D[id], info, extras });
   const stations = [
     { id: 'wash', kind: 'wash', title: '淨心瀑布', sub: '廟埕東側・淨手淨心', x: 17.9, z: 46.4, r: 2.0, face: E,
       info: '入廟參拜前，先在此洗手、沉澱心情，以清淨的身心向神明致意。' },
     { id: 'longmen', kind: 'auto', title: '龍門', sub: '入口（東）', x: 14.4, z: 34.4, r: 2.0, rite: 'enter', info: '入廟由東側的龍門進入，西側的虎門出，取「入龍喉、出虎口」趨吉避凶之意。中間三門平時不開。' },
     { id: 'sanbao', kind: 'deity', title: '前殿・禮三寶佛', sub: '三川殿對看廳・面向正殿', x: 0, z: 27.4, r: 2.0, face: N, look: [0, 4.2, 4],
       info: '官方參拜順序：進龍門後，先在前殿合十禮敬三寶佛，再往正殿。（三寶佛在前殿內的確切位置我查不到，這裡先面向正殿行禮，不另外擺像。）' },
-    { id: 'lot', kind: 'deity', title: '觀音靈籤', sub: '三川殿・籤筒', x: -5.2, z: 29.7, r: 1.5, face: N, look: [-5.2, 2.6, 16], back: 4.0,
+    { id: 'lot', kind: 'deity', title: '🎋 觀音靈籤', sub: '三川殿・專屬求籤處', x: -5.2, z: 29.7, r: 1.8, face: N, look: [-5.2, 2.6, 16], back: 4.0,
       info: '觀音靈籤的籤筒設在三川殿。先向菩薩稟明姓名、生日、住址與想請示的一件事，抽籤後擲出聖筊才算數。', extras: ['lot', 'bwei'], cushion: false },
-    { id: 'guanyin', kind: 'deity', title: '觀世音菩薩', sub: '正殿・圓通寶殿', x: 0, z: 3.0, r: 1.8, face: N, look: [0, 4.3, -4.9], statue: D.guanyin, back: 3.9, up: 2.6,
-      info: '龍山寺主祀觀世音菩薩。兩側配祀文殊菩薩、普賢菩薩，殿內從祀韋馱、伽藍二護法，左右壁為十八羅漢。', extras: ['bwei'] },
+    { id: 'guanyin', kind: 'deity', title: '觀世音菩薩', sub: '正殿・圓通寶殿（可求籤）', x: 0, z: 3.0, r: 1.8, face: N, look: [0, 4.3, -4.9], statue: D.guanyin, back: 3.9, up: 2.6,
+      info: '龍山寺主祀觀世音菩薩。兩側配祀文殊菩薩、普賢菩薩，殿內從祀韋馱、伽藍二護法，左右壁為十八羅漢。', extras: ['lot', 'bwei'] },
     { id: 'tiangong', kind: 'deity', title: '玉皇上帝（天公）', sub: '正殿月台・轉身朝外', x: 0, z: 12.7, r: 1.7, face: 0, look: [0, 4.4, 26], rite: 'incense',
       info: '拜完觀世音菩薩後，轉身朝外向天公（玉皇上帝）行禮。中庭現在只留一座觀音爐，且已全面不點香，雙手合十即可。' },
     rear('mazu', '天上聖母', '後殿中・聖母殿', 0, '聖母殿主祀天上聖母（媽祖）。同殿奉祀水仙尊王、城隍爺、註生娘娘、池頭夫人、福德正神與龍爺。'),
     rear('wenchang', '文昌帝君', '後殿東・文昌殿', 13.6, '「左文右武」以神明的視線為準，所以文昌殿在東側。主祀文昌帝君，同祀大魁星君、紫陽夫子、馬爺。'),
     { id: 'huatuo', kind: 'deity', title: '華佗仙師', sub: '東廂・華佗廳', x: 13.6, z: HZ, r: 1.6, face: E, look: [19.3, 2.6, HZ], statue: D.huatuo, back: 3.2, up: 1.9,
-      info: '華佗為東漢名醫，被尊為醫神。信眾在此祈求身體健康、病痛早癒。', extras: ['bwei'] },
+      info: '華佗為東漢名醫，被尊為醫神。信眾在此祈求身體健康、病痛早癒。', extras: ['lot', 'bwei'] },
     rear('guangong', '關聖帝君', '後殿西・關帝殿', -13.6, '關帝殿在西側，主祀關聖帝君，同殿奉祀三官大帝、地藏王菩薩。'),
     { id: 'yuelao', kind: 'deity', title: '月老神君', sub: '西廂・月老廳', x: -13.6, z: HZ, r: 1.6, face: -E, look: [-19.3, 2.6, HZ], statue: D.yuelao, back: 3.2, up: 1.9,
-      info: '月下老人手持姻緣簿與紅線，掌管世間姻緣。誠心稟告後擲筊請示，得聖筊可求一條紅線。', extras: ['bwei', 'thread'] },
+      info: '月下老人手持姻緣簿與紅線，掌管世間姻緣。誠心稟告後擲筊請示，得聖筊可求一條紅線。', extras: ['lot', 'bwei', 'thread'] },
     { id: 'humen', kind: 'auto', title: '虎門', sub: '出口（西）', x: -14.4, z: 34.4, r: 2.0, rite: 'exit', info: '參拜圓滿後由西側的虎門出廟。' },
     { id: 'lamp', kind: 'lamp', title: '光明燈', sub: '東護龍・點燈祈福', x: 16.6, z: 6, r: 1.7, face: E, info: '點一盞燈，為自己或家人祈求元辰光彩、平安順遂。燈會亮在燈塔上，所有來訪的信眾都看得到。' },
     { id: 'chant', kind: 'chant', title: '誦經區', sub: '西護龍・念佛誦經', x: -17.9, z: 7.1, r: 1.4, face: N, info: '在蒲團上坐下，敲木魚念佛、誦讀《心經》。功課會自動記進你的功課簿。' },
