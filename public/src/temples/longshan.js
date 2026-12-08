@@ -7,6 +7,7 @@ import { mat, glow, texMat, texGlow, box, cyl, ball, add, plaque, mergeStatic, m
 import { hall, hipRoof, swallowRidge, hexRoof, lantern, lanternRow, burner, offeringTable, tree, pot, bell, drum, lampTower, slabMat, friezeMat, doorMat, brickMat, column, stoneLion, cabinet, balustrade } from '../arch.js';
 import { buildDeity, buildMini } from '../deity.js';
 import { prop } from '../models.js';
+import { LONGSHAN_HERITAGE } from '../offerings.js';
 
 const HZ = -10.15;   // 華佗廳／月老廳的中心（護龍北段、兩柱之間）
 const STAIR = [-31.0, -28.2, 22.8, 29.2], B1 = [-33.8, -25.4, 3.5, 22.8], B1Y = -3.2;
@@ -349,6 +350,7 @@ export function buildLongshan() {
     { id: 'bell', kind: 'auto', title: '鐘樓', sub: '東護龍屋頂', x: 15.0, z: 14, r: 1.4, info: '鐘樓在東、鼓樓在西，都建在護龍的屋頂上，是扁六角形的轎頂式重簷。平時不開放，只在除夕敲一〇八響平安鐘時開門，所以這裡不能上樓。', mute: true },
     { id: 'b1', kind: 'auto', title: '地下層', sub: '西側地下洗手間', x: -29.6, z: 18, r: 2.2, level: -1, info: '西側地下洗手間，民國 80 年啟用，是寺內唯一查證到信眾可以進出的地下樓層。', mute: true },
     { id: 'exit', kind: 'exit', title: '山門', sub: '離開廟宇・回到地圖', x: 0, z: 56.6, r: 1.6, info: '走出山門，回到寶島神明地圖。' },
+    ...LONGSHAN_HERITAGE.map((h) => ({ ...h, kind: 'heritage', info: h.story })),
   ];
   const npcs = [
     { id: 'volunteer', rite: 'offering', name: '志工阿姨', look: { skin: 1, hair: 1, hairColor: 0, top: 1, hat: 0, outfit: 1 }, x: 9.6, z: 41.4, rot: -0.5,

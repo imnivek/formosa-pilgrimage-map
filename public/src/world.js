@@ -267,21 +267,55 @@ function openEvent(g, e) {
     actions: [{ label: '知道了', primary: true }] });
 }
 
-// ───────── 宮廟布告欄（進廟前在地圖卡上、進廟後在廟埕的布告欄都能看） ─────────
+// ───────── 宮廟布告欄（影像化木雕彩繪布告欄：牌樓橫幅、撕頁倒數日曆卡、神明圖騰卡牆、廟方視覺海報） ─────────
 export function openBoard(g, t) {
   const p = ST(g), kinds = templeDeities(t), open = g.net.isUnlocked(t), inside = g.scene?.temple?.id === t.id && !!g.scene.def;
   const evs = events(g).filter((e) => e.kinds.some((k) => kinds.includes(k))).slice(0, 4);
   const fol = h('button', { class: 'btn' + (p.follow.t.includes(t.id) ? ' gold' : ''), on: { click: () => { const on = toggleFollow(g, 't', t.id); fol.className = 'btn' + (on ? ' gold' : ''); fol.textContent = on ? '⭐ 已成為信眾（有活動會提醒）' : '☆ 成為這間廟的信眾'; } } }, p.follow.t.includes(t.id) ? '⭐ 已成為信眾（有活動會提醒）' : '☆ 成為這間廟的信眾');
-  const m = g.ui.modal({ title: `${t.name}・布告欄`, lead: `${t.city}｜主祀 ${t.deity}`, wide: true,
-    body: h('div', {},
-      h('h4', {}, '📌 近期的日子'),
-      evs.length ? h('div', { class: 'list' }, evs.map((e) => h('div', { class: 'item cal' + (e.when.in <= 7 ? ' near' : '') }, h('span', { class: 'date' }, h('b', {}, md(e.when.date)), h('small', {}, inDays(e.when.in))), h('span', { class: 'col' }, h('b', {}, e.title), h('small', {}, cnDate(e.m, e.d))))))
-        : h('p', { class: 'note' }, '近期沒有這間廟供奉神明的聖誕。'),
-      h('h4', {}, '🪷 殿內供奉'),
-      h('div', { class: 'chips' }, kinds.map((k) => h('button', { class: 'pill' + (p.met[k]?.n ? ' on' : ''), on: { click: () => { m.close(); setTimeout(() => openDeity(g, k), 30); } } }, (p.met[k]?.n ? '✓ ' : '') + deityOf(k).name))),
-      h('h4', {}, '📣 廟方公告'),
-      h('div', { class: 'item demo' }, h('span', { class: 'ic' }, '🗒️'), h('span', { class: 'col' }, h('b', {}, '（示範版位）廟方進駐後的公告會貼在這裡'), h('small', {}, '法會、遶境、點燈登記、志工招募等消息，由廟方自己發布；成為信眾的人會在神明曆與進場時看到提醒。目前廟方尚未進駐，這一格不是真的公告。'))),
-      h('p', { class: 'note' }, `※ 「近期的日子」是依農曆換算的通行日期，不是${t.name}公布的活動時程；實際祭典請以廟方公告為準。`)),
+  const metN = kinds.filter((k) => p.met[k]?.n).length;
+  const posters = [
+    { ic: '🏮', tag: '祈福點燈', title: '年度光明燈・平安太歲', sub: '線上點燈即時亮起，為家人照亮一整年元辰光彩', cls: 'p-red' },
+    { ic: '🔔', tag: '歲時祭典', title: '神明聖誕慶典與法會', sub: '追蹤本廟後，每逢神明聖誕前七天自動跳出提醒', cls: 'p-gold' },
+    { ic: '🧭', tag: '古蹟文化', title: '宮廟建築細節賞析導覽', sub: '走近龍柱、藻井、石獅與鐘鼓樓發掘國寶故事', cls: 'p-jade' },
+  ];
+  const m = g.ui.modal({ title: `${t.name}・布告欄`, wide: true,
+    body: h('div', { class: 'vboard' },
+      // 1. 頂部視覺化牌樓橫幅
+      h('div', { class: 'vb-hero' },
+        h('div', { class: 'vb-seal' }, '廟埕'),
+        h('div', { class: 'vb-meta' },
+          h('span', { class: 'vb-city' }, `${t.city}｜主祀 ${t.deity}`),
+          h('b', {}, t.name),
+          h('small', {}, `殿內供奉 ${kinds.length} 位神明・已結緣 ${metN}/${kinds.length}`),
+        ),
+      ),
+      // 2. 撕頁農曆倒數日曆卡
+      h('h4', {}, '📅 近期神明聖誕倒數'),
+      evs.length ? h('div', { class: 'vb-cals' }, evs.map((e) => h('button', { class: 'vb-cal' + (e.when.in <= 7 ? ' near' : ''), on: { click: () => { if (e.kinds[0]) { m.close(); setTimeout(() => openDeity(g, e.kinds[0]), 30); } } } },
+        h('div', { class: 'vc-top' }, inDays(e.when.in)),
+        h('div', { class: 'vc-day' }, md(e.when.date)),
+        h('b', {}, e.title),
+        h('small', {}, cnDate(e.m, e.d)),
+      ))) : h('p', { class: 'note' }, '近期沒有這間廟供奉神明的聖誕。'),
+      // 3. 神明圖騰卡牆（可直接點看 3D 神像）
+      h('h4', {}, '🪷 殿內供奉神明（點擊賞 3D 聖像）'),
+      h('div', { class: 'vb-deities' }, kinds.map((k) => {
+        const d = deityOf(k), met = !!p.met[k]?.n;
+        return h('button', { class: 'vb-d' + (met ? ' got' : ''), on: { click: () => { m.close(); setTimeout(() => openDeity(g, k), 30); } } },
+          h('span', { class: 'seal2 g-' + ({ 佛教: 'b', 道教: 'd' }[d.group] || 'f') }, met ? [...d.name].find((ch) => !'南無'.includes(ch)) : '？'),
+          h('b', {}, d.name),
+          h('small', {}, met ? '已結緣 ✓' : '待參拜'),
+        );
+      })),
+      // 4. 廟方視覺海報牆（示範版位）
+      h('h4', {}, '📣 廟方活動海報牆（示範）'),
+      h('div', { class: 'vb-posters' }, posters.map((ps) => h('div', { class: 'vb-poster ' + ps.cls },
+        h('span', { class: 'vp-tag' }, ps.tag),
+        h('div', { class: 'vp-ic' }, ps.ic),
+        h('b', {}, ps.title),
+        h('small', {}, ps.sub),
+      ))),
+      h('p', { class: 'note' }, `※ 「近期聖誕」依農曆通行說法換算；海報牆為廟方進駐後之示範版位，實際祭典請以${t.name}公告為準。`)),
     actions: [{ label: '', keep: true, fn: () => false }, inside ? { label: '🎬 看進場介紹', fn: () => { setTimeout(() => g.intro?.(g.scene, true), 60); } } : null, { label: '關閉', primary: true }].filter(Boolean) });
   m.sheet.querySelector('.actions .btn').replaceWith(fol);
   void open;

@@ -147,3 +147,43 @@ export function wash(sc) {
     sc.me.play('wash', { repeat: 3, then: resolve });
   });
 }
+
+// 3D 親手獻供品：雙手捧起實體 3D 供品舉過眉，再優雅擺放到供桌上並留存發光
+export function placeOffering(sc, mesh, station) {
+  return new Promise((resolve) => {
+    const g = sc.game, me = sc.me, dir = dirOf(sc.rot), side = sideOf(dir);
+    sc.scene.add(mesh);
+    const c = { obj: mesh, y: 0.04, fwd: 0.16, tilt: 0 }; sc.carried.push(c);
+    g.sound.chime();
+    me.play('offer', {
+      then: () => {
+        sc.carried = sc.carried.filter((x) => x !== c);
+        const start = mesh.position.clone();
+        const slots = (station._offered = (station._offered || 0) + 1);
+        const offSide = ((slots - 1) % 3 - 1) * 0.62 + (Math.random() - 0.5) * 0.12;
+        const dist = station.id === 'altar' ? 2.45 : Math.min(3.5, Math.max(1.5, (station.back || 3.8) * 0.52));
+        const end = V(station.x + dir.x * dist + side.x * offSide, sc.H(station.x, station.z, station.level) + 0.96, station.z + dir.z * dist + side.z * offSide);
+        const mid = start.clone().lerp(end, 0.5); mid.y += 0.55;
+        let t = 0;
+        sc.tick((dt) => {
+          t += dt; const k = Math.min(1, t / 0.55), u = 1 - k;
+          mesh.position.set(
+            u * u * start.x + 2 * u * k * mid.x + k * k * end.x,
+            u * u * start.y + 2 * u * k * mid.y + k * k * end.y,
+            u * u * start.z + 2 * u * k * mid.z + k * k * end.z,
+          );
+          mesh.rotation.y = sc.rot;
+          if (k < 1) return false;
+          g.sound.tick();
+          const rMat = patch(new THREE.MeshBasicMaterial({ color: 0xffdf7a, transparent: true, opacity: 0.8, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }));
+          const ring = new THREE.Mesh(new THREE.RingGeometry(0.18, 0.3, 28), rMat);
+          ring.rotation.x = -Math.PI / 2; ring.position.set(end.x, end.y + 0.03, end.z); ring.userData.keep = true; sc.scene.add(ring);
+          let rt = 0;
+          sc.tick((dt2) => { rt += dt2; const rk = rt / 0.85; ring.scale.setScalar(1 + rk * 2.6); rMat.opacity = Math.max(0, 0.8 * (1 - rk)); if (rk < 1) return false; sc.scene.remove(ring); ring.geometry.dispose(); rMat.dispose(); return true; });
+          resolve();
+          return true;
+        });
+      },
+    });
+  });
+}

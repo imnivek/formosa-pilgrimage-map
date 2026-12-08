@@ -361,3 +361,110 @@ body.mode-map #btn-mood { display: none; }
 .w-talk .w-inp:focus { border-color: var(--gold-l); box-shadow: 0 0 0 3px rgba(246, 217, 138, .28); }
 .w-talk .btn { flex: 0 0 auto; min-height: 44px; padding: 0 16px; }
 
+/* ══════════ v0.5：立體宣紙卷軸、視覺化解籤、影像化布告欄、3D 供品、古蹟賞析與提燈 ══════════ */
+body.mode-map #btn-lantern { display: none; }
+#btn-lantern .m-ic { font-size: 21px; line-height: 1.1; }
+#btn-lantern.lit { background: linear-gradient(160deg, #fff1c9, #ffd378); box-shadow: 0 0 16px rgba(255, 196, 84, .7); border-color: #f6c544; }
+/* 探索模式：持續行走時頂部 HUD 輕柔淡出，停下立刻回亮 */
+.hud-top, .quest, .guide { transition: opacity .35s ease; }
+body.walking .hud-top { opacity: .62; }
+body.walking .quest, body.walking .guide { opacity: .72; }
+
+/* 立體展開宣紙籤詩卷軸 */
+.scroll-wrap { display: flex; flex-direction: column; align-items: center; margin: 4px 0 8px; }
+.scroll-rod { width: 100%; height: 14px; border-radius: 99px; background: linear-gradient(90deg, #5e3116, #b5733a 12%, #d9a441 50%, #b5733a 88%, #5e3116); box-shadow: 0 3px 8px rgba(74, 44, 26, .35); position: relative; z-index: 2; }
+.scroll-paper {
+  width: 94%; padding: 18px 18px 16px; background: radial-gradient(circle at 50% 0%, #fffdf7, #f9edd2 70%, #f2dfba);
+  border-left: 4px solid #d9a441; border-right: 4px solid #d9a441;
+  box-shadow: inset 0 10px 18px rgba(138, 90, 54, .14), inset 0 -10px 18px rgba(138, 90, 54, .14);
+  animation: unroll .55s cubic-bezier(.22, 1, .36, 1); transform-origin: top center;
+}
+.scroll-paper.mini { width: 100%; border-radius: 16px; border: 2px solid var(--gold); padding: 12px 14px; margin-bottom: 12px; animation: none; }
+.scroll-paper.mini .poem { margin: 6px 0; font: 700 16px/1.7 var(--serif); text-align: center; color: var(--ink); }
+.scroll-paper.mini .adv { margin: 0; font-size: 13px; color: #5d4030; }
+@keyframes unroll { from { opacity: 0; transform: scaleY(.18); } to { opacity: 1; transform: scaleY(1); } }
+.scroll-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 8px; }
+.sc-no { font: 700 13px var(--serif); color: var(--ink-l); letter-spacing: .06em; }
+.scroll-seal {
+  display: inline-block; padding: 4px 12px; border-radius: 8px; border: 2px solid var(--red); color: var(--red);
+  font: 900 16px/1 var(--serif); letter-spacing: .1em; transform: rotate(-6deg); background: rgba(179, 38, 30, .06);
+  animation: sealDrop .45s .25s cubic-bezier(.2, 1.6, .4, 1) both;
+}
+.scroll-seal.sm { font-size: 13px; padding: 3px 9px; animation: none; }
+@keyframes sealDrop { from { opacity: 0; transform: scale(2.2) rotate(12deg); } to { opacity: 1; transform: scale(1) rotate(-6deg); } }
+.sc-title { margin: 4px 0 10px; text-align: center; font: 900 24px/1.25 var(--serif); color: var(--red-d); letter-spacing: .12em; }
+.sc-poem { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 10px 12px; margin: 0 0 12px; border-top: 1px dashed rgba(138, 90, 54, .3); border-bottom: 1px dashed rgba(138, 90, 54, .3); font: 700 18px/1.6 var(--serif); letter-spacing: .12em; color: #3a1f10; }
+.sc-adv { font-size: 14px; line-height: 1.65; color: #5a3824; margin-bottom: 12px; }
+.sc-adv b { color: var(--red-d); }
+.luck-bars { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px 14px; padding-top: 8px; border-top: 1px solid rgba(138, 90, 54, .18); }
+.lb-row { display: flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 700; }
+.lb-track { flex: 1; height: 7px; border-radius: 99px; background: rgba(138, 90, 54, .15); overflow: hidden; }
+.lb-track i { display: block; height: 100%; border-radius: 99px; background: linear-gradient(90deg, var(--gold), #e86f2c); }
+.lb-row b { min-width: 24px; text-align: right; color: var(--red-d); }
+
+/* 視覺化解籤：廟公伯對話＋主題圖卡 */
+.keeper-talk { display: flex; gap: 10px; align-items: flex-start; margin: 0 0 12px; }
+.kt-ava { width: 46px; height: 46px; border-radius: 50%; background: #ffecc4; border: 2px solid var(--gold); display: grid; place-items: center; font-size: 26px; flex: none; }
+.kt-bub { flex: 1; padding: 10px 14px; border-radius: 4px 16px 16px 16px; background: #fff; border: 1.5px solid #ead9bd; box-shadow: 0 3px 10px rgba(74, 44, 26, .08); }
+.kt-bub b { display: block; font-size: 13px; color: var(--red-d); margin-bottom: 2px; }
+.kt-bub p { margin: 0; font-size: 14px; line-height: 1.65; color: var(--ink); }
+.topic-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.topic-card { display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 10px 6px; border-radius: 14px; background: var(--paper); border: 2px solid transparent; transition: transform .12s, border-color .15s; }
+.topic-card .tc-ic { font-size: 24px; } .topic-card b { font-size: 13px; }
+.topic-card.on { background: #fff; border-color: var(--red); color: var(--red-d); box-shadow: 0 4px 12px rgba(179, 38, 30, .14); }
+.topic-card:active { transform: scale(.96); }
+
+/* 影像化廟埕布告欄 */
+.vboard h4 { margin: 14px 0 8px; font: 700 14px var(--serif); color: var(--red-d); }
+.vb-hero { display: flex; align-items: center; gap: 12px; padding: 14px 16px; border-radius: 18px; background: linear-gradient(135deg, #9c241c, #c93b2b 60%, #a8281f); color: #fff8ea; border: 2px solid var(--gold); box-shadow: 0 6px 18px rgba(138, 28, 22, .25); }
+.vb-seal { width: 52px; height: 52px; border-radius: 12px; border: 2px solid var(--gold-l); display: grid; place-items: center; font: 900 18px var(--serif); color: var(--gold-l); flex: none; transform: rotate(-4deg); }
+.vb-meta { display: flex; flex-direction: column; min-width: 0; }
+.vb-city { font-size: 12px; color: var(--gold-l); }
+.vb-meta b { font: 900 21px/1.25 var(--serif); letter-spacing: .08em; }
+.vb-meta small { font-size: 12px; opacity: .9; }
+.vb-cals { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
+.vb-cal { display: flex; flex-direction: column; align-items: center; text-align: center; padding: 0 8px 10px; border-radius: 14px; background: #fff; border: 1.5px solid #ead9bd; overflow: hidden; }
+.vb-cal.near { border-color: var(--gold); box-shadow: 0 4px 12px rgba(217, 164, 65, .25); }
+.vb-cal .vc-top { width: calc(100% + 16px); padding: 4px 0; background: var(--red); color: #fff; font-size: 11px; font-weight: 700; margin-bottom: 6px; }
+.vb-cal .vc-day { font: 900 22px/1.1 var(--serif); color: var(--red-d); }
+.vb-cal b { font-size: 13px; margin-top: 3px; } .vb-cal small { font-size: 11px; color: var(--ink-l); }
+.vb-deities { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+@media (min-width: 560px) { .vb-deities { grid-template-columns: repeat(4, 1fr); } }
+.vb-d { display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 10px 4px; border-radius: 14px; background: var(--paper); opacity: .82; }
+.vb-d.got { opacity: 1; background: #fff; box-shadow: inset 0 0 0 2px var(--gold); }
+.vb-d b { font-size: 12px; } .vb-d small { font-size: 11px; color: var(--ink-l); }
+.vb-posters { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+@media (max-width: 480px) { .vb-posters { grid-template-columns: 1fr; } }
+.vb-poster { padding: 12px 10px; border-radius: 16px; color: #fff; display: flex; flex-direction: column; gap: 4px; position: relative; }
+.vb-poster.p-red { background: linear-gradient(150deg, #b82d23, #821b14); }
+.vb-poster.p-gold { background: linear-gradient(150deg, #c98a26, #8f5c12); }
+.vb-poster.p-jade { background: linear-gradient(150deg, #2d7a66, #1b5245); }
+.vp-tag { align-self: flex-start; padding: 2px 8px; border-radius: 99px; background: rgba(255, 255, 255, .22); font-size: 11px; font-weight: 700; }
+.vp-ic { font-size: 26px; margin-top: 2px; }
+.vb-poster b { font: 700 14px/1.3 var(--serif); }
+.vb-poster small { font-size: 11px; opacity: .9; line-height: 1.45; }
+
+/* 3D 供品挑選卡 */
+.offer-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
+.offer-card { position: relative; display: flex; flex-direction: column; align-items: center; text-align: center; gap: 3px; padding: 14px 10px 12px; border-radius: 18px; background: var(--paper); border: 2px solid transparent; transition: transform .12s; }
+.offer-card.fav { background: #fff; border-color: var(--gold); box-shadow: 0 5px 14px rgba(217, 164, 65, .24); }
+.offer-card:active { transform: scale(.97); }
+.of-fav { position: absolute; top: 6px; right: 8px; padding: 2px 7px; border-radius: 99px; background: var(--red); color: #fff; font-size: 10px; font-weight: 700; }
+.of-ic { font-size: 34px; line-height: 1.1; }
+.offer-card b { font: 700 15px var(--serif); color: var(--red-d); }
+.of-tag { font-size: 11px; font-weight: 700; color: #8a5a14; background: #fff3d1; padding: 2px 8px; border-radius: 99px; }
+.offer-card small { font-size: 12px; color: var(--ink-l); line-height: 1.45; margin-top: 2px; }
+
+/* 古蹟細節賞析圖文卡 */
+.h-art { width: 100%; border-radius: 16px; overflow: hidden; border: 2px solid #ead9bd; margin-bottom: 10px; }
+.h-svg { display: block; width: 100%; height: auto; }
+.h-fact { margin: 12px 0; padding: 12px 14px; border-radius: 14px; background: #fff; border-left: 4px solid var(--gold); }
+.h-fact b { display: block; font-size: 13px; color: var(--red-d); margin-bottom: 4px; }
+.h-fact p { margin: 0; font-size: 14px; line-height: 1.65; color: #5d4030; }
+.h-quiz { margin-top: 12px; padding: 12px 14px; border-radius: 16px; background: var(--paper); }
+.hq-tag { font-size: 12px; font-weight: 700; color: var(--red-d); margin-bottom: 4px; }
+.hq-q { margin: 0 0 10px; font: 700 15px/1.5 var(--serif); }
+.hq-opts { display: flex; flex-direction: column; gap: 8px; }
+.h-qres { margin-top: 10px; font-size: 13px; font-weight: 700; color: var(--ok); }
+
+
