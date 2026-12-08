@@ -111,7 +111,7 @@ export function buildRoom(game) {
 
   const N = Math.PI, name = game.profile.name || '信眾';
   const stations = [
-    { id: 'altar', kind: 'deity', title: honzon.name, sub: '佛桌・本尊', x: 0, z: -0.7, r: 1.2, face: N, look: [0, 1.9, -3.9], statue, back: 4.0, up: 2.7, extras: ['bwei'],
+    { id: 'altar', kind: 'deity', deities: [honzon.kind], rite: 'offering', title: honzon.name, sub: '佛桌・本尊', x: 0, z: -0.7, r: 1.2, face: N, look: [0, 1.9, -3.9], statue, back: 4.0, up: 2.7, extras: ['bwei'],
       info: `${honzon.intro}每天起來先到佛桌前合十問訊，可以站著鞠躬，也可以跪在拜墊上叩首。`,
       more: () => [{ label: '🪷 寶殿・換本尊', fn: () => openHall(game, () => game.toHome(false, true)) }] },
     { id: 'zafu', kind: 'chant', title: '蒲團', sub: '念佛・誦經・靜坐', x: -2.0, z: 1.3, r: 1.1, face: N, info: '在蒲團上盤坐，敲木魚念佛、誦《心經》或靜坐。功課會自動記錄，不必另外按結束。' },
@@ -119,7 +119,7 @@ export function buildRoom(game) {
       more: () => [{ label: '📒 功課簿', primary: true, fn: () => openJournal(game) }, { label: '🎯 目標與提醒', fn: () => openGoal(game) }] },
     { id: 'hall', kind: 'hall', title: '寶殿', sub: '累積功課・解鎖聖像', x: -3.1, z: -2.5, r: 1.0, info: '功課累積到門檻，就能請新的佛菩薩聖像回來，選一尊供在佛桌上。',
       more: () => [{ label: '🪷 進寶殿', primary: true, fn: () => openHall(game, () => game.toHome(false, true)) }] },
-    { id: 'door', kind: 'exit', title: '院門', sub: '出門朝聖・前往寶島地圖', x: 0, z: 5.1, r: 1.15, btn: '🚶 出門朝聖', info: '穿過庭院，出門到寶島各地的宮廟參拜。隨時可以按右上角的 🏠 回到這裡。' },
+    { id: 'door', kind: 'exit', title: '院門', sub: '出門朝聖・前往寶島地圖', x: 0, z: 5.1, r: 1.15, btn: '🚶 出門朝聖', info: '穿過庭院，出門到寶島各地的宮廟參拜。隨時可以從右上角的「選單」回到這裡。' },
   ];
   return {
     id: 'home', name: `${name}的禪修空間`, group: root, boxes, circles: [], fades: [], stations, npcs: [], wanderers: [], lampTowers: [], route: [],

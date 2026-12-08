@@ -40,7 +40,15 @@
    "wash",
    "wave",
    "sit",
-   "wake"
+   "wake",
+   "chant",
+   "sit_in",
+   "sit_out",
+   "incense",
+   "nod",
+   "cheer",
+   "clap",
+   "idle2"
   ],
   "hair": 5,
   "hats": 3
@@ -982,7 +990,15 @@
    "wash",
    "wave",
    "sit",
-   "wake"
+   "wake",
+   "chant",
+   "sit_in",
+   "sit_out",
+   "incense",
+   "nod",
+   "cheer",
+   "clap",
+   "idle2"
   ],
   "hair": 5,
   "outfits": 5,

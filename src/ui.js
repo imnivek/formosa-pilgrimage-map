@@ -17,25 +17,26 @@ export class UI {
   constructor(game) {
     this.game = game; this.primary = null; this.modals = [];
     this.el = { hud: $('hud'), card: $('card'), guide: $('guide'), trip: $('trip'), toasts: $('toasts'), modal: $('modal'), emotes: $('emotes') };
-    $('btn-me').onclick = () => { game.sound.tick(); game.openPassport(); };
-    $('btn-map').onclick = () => { game.sound.tick(); game.toMap(); };
-    $('btn-home').onclick = () => { game.sound.tick(); game.toHome(); };
-    $('btn-view').onclick = () => { game.sound.tick(); game.scene?.resetView?.(); };
-    $('btn-list').onclick = () => { game.sound.tick(); game.openTempleList(); };
-    $('btn-sound').onclick = () => { const s = game.sound; s.on = !s.on; game.profile.sound = s.on; game.save(); $('btn-sound').classList.toggle('off', !s.on); s.tick(); };
-    $('btn-sound').classList.toggle('off', !game.profile.sound);
+    const tap = (id, fn) => { $(id).onclick = () => { game.sound.tick(); fn(); }; };
+    tap('btn-me', () => game.openPassport()); tap('btn-list', () => game.openTempleList());
+    tap('btn-dex', () => game.world.openPantheon(game)); tap('btn-cal', () => game.world.openCalendar(game, game.world.soon(game).length > 0)); tap('btn-menu', () => game.world.openHub(game));
     $('btn-emote').onclick = () => this.el.emotes.classList.toggle('hidden');
     for (const e of EMOTES) this.el.emotes.append(h('button', { on: { click: () => { game.scene?.emote?.(e); this.el.emotes.classList.add('hidden'); } } }, e));
     addEventListener('keydown', (e) => { if (e.key === 'Escape' && this.modals.length) this.modals[this.modals.length - 1].close(); });
   }
   show(on) { this.el.hud.classList.toggle('hidden', !on); }
-  setMode(mode) { document.body.classList.remove('mode-map', 'mode-temple'); document.body.classList.add('mode-' + mode); this.show(true); this.refreshMe(); this.el.emotes.classList.add('hidden'); }
+  setMode(mode) { document.body.classList.remove('mode-map', 'mode-temple'); document.body.classList.add('mode-' + mode); this.show(true); this.refreshMe(); this.badge(); this.el.emotes.classList.add('hidden'); }
+  // 神明曆的紅點：追蹤的神明或宮廟七天內有日子
+  badge() { const n = this.game.world?.soon(this.game).length || 0, b = $('cal-badge'); b.textContent = n; b.classList.toggle('hidden', !n); }
   refreshMe() { $('hud-name').textContent = this.game.profile.name || '信眾'; $('hud-merit').textContent = this.game.profile.merit; }
   hud({ place, people, online, global, solo }) {
     $('hud-place').textContent = place;
     $('hud-people').textContent = solo ? '🏠 個人空間（只有你自己）' : online ? (global ? `🟢 全臺 ${people} 位信眾在線` : `🟢 同場 ${people} 位信眾`) : '⚪ 單機模式（未連線）';
   }
   toast(text) {
+    // 參拜／修行面板開著時，提示改貼在下方面板的上緣，不蓋住神像與自己的臉
+    const wb = document.querySelector('#worship .w-bot'), st = this.el.toasts.style;
+    if (wb) { st.top = 'auto'; st.bottom = Math.max(60, wb.offsetHeight - 12) + 'px'; } else st.top = st.bottom = '';
     const t = h('div', { class: 'toast' }, text); this.el.toasts.append(t);
     while (this.el.toasts.children.length > 3) this.el.toasts.firstChild.remove();
     setTimeout(() => t.classList.add('out'), 2600); setTimeout(() => t.remove(), 3100);
@@ -82,13 +83,13 @@ export class UI {
 
   // 彈窗：回傳 { close, sheet }
   modal({ title, lead, body, actions = [], wide = false, onClose, closable = true }) {
-    const wrap = this.el.modal, sheet = h('div', { class: 'sheet' + (wide ? ' wide' : '') });
+    const wrap = this.el.modal, sheet = h('div', { class: 'sheet' + (wide ? ' wide' : '') }), scroll = h('div', { class: 'sheet-body' });
     const m = { sheet, close: () => { if (m.closed) return; m.closed = true; this.modals = this.modals.filter((x) => x !== m); sheet.remove(); this.restore(); onClose?.(); } };
-    if (closable) sheet.append(h('button', { class: 'x', 'aria-label': '關閉', on: { click: m.close } }, '✕'));
-    if (title) sheet.append(h('h2', {}, title));
-    if (lead) sheet.append(h('p', { class: 'lead' }, lead));
-    if (body) sheet.append(body);
-    if (actions.length) sheet.append(h('div', { class: 'actions' }, actions.map((a) => h('button', { class: 'btn ' + (a.cls || (a.primary ? 'primary' : '')), on: { click: () => { if (a.fn?.(m) !== false && !a.keep) m.close(); } } }, a.label))));
+    sheet.append(h('div', { class: 'sheet-head' }, title ? h('h2', {}, title) : null, closable ? h('button', { class: 'x', 'aria-label': '關閉', on: { click: m.close } }, '✕') : null));
+    if (lead) scroll.append(h('p', { class: 'lead' }, lead));
+    if (body) scroll.append(body);
+    sheet.append(scroll);
+    if (actions.length) sheet.append(h('div', { class: 'actions sheet-foot' }, actions.map((a) => h('button', { class: 'btn ' + (a.cls || (a.primary ? 'primary' : '')), on: { click: () => { if (a.fn?.(m) !== false && !a.keep) m.close(); } } }, a.label))));
     this.modals.push(m); wrap.replaceChildren(sheet); wrap.classList.remove('hidden');
     wrap.onclick = (e) => { if (e.target === wrap && closable) m.close(); };
     this.game.input.enabled = false;

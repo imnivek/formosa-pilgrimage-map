@@ -114,7 +114,7 @@ export class MapScene {
     for (const t of TEMPLES) {
       const p = this.pos(t), g = new THREE.Group(); g.position.copy(p);
       if (t.island) g.position.y = 0.3;
-      const hit = new THREE.Mesh(new THREE.SphereGeometry(1.1, 8, 6), new THREE.MeshBasicMaterial({ visible: false })); hit.position.y = 0.6; hit.userData.temple = t; g.add(hit);
+      const hit = new THREE.Mesh(new THREE.SphereGeometry(1.45, 8, 6), new THREE.MeshBasicMaterial({ visible: false })); hit.position.y = 0.6; hit.userData.temple = t; g.add(hit);
       const ring = new THREE.Mesh(new THREE.RingGeometry(0.62, 0.8, 28), new THREE.MeshBasicMaterial({ color: 0xffc533, transparent: true, opacity: 0.9, depthWrite: false })); ring.rotation.x = -Math.PI / 2; ring.position.y = 0.04; g.add(ring);
       this.scene.add(g);
       this.markers.set(t.id, { t, g, hit, ring, model: null, open: null, p: g.position.clone() });
@@ -146,8 +146,8 @@ export class MapScene {
   // ───────── 進出場景 ─────────
   enter() {
     const { game } = this, L = game.labels;
-    bend.value = 0; this.dist = this.fit; this.target.set(-0.4, 0, 1.6); this.camFollow = null; game.sound.setMusic('map');
-    for (const m of this.markers.values()) { m.label = L.add('temple'); m.label.pos.copy(m.p).add(new THREE.Vector3(0, 1.75, 0)); }
+    bend.value = 0; this.dist = this.fit; this.target.set(this.portrait ? -1.9 : -0.4, 0, 1.6); this.camFollow = null; game.sound.setMusic('map');
+    for (const m of this.markers.values()) { m.label = L.add('temple'); m.label.pos.copy(m.p).add(new THREE.Vector3(0, 1.75, 0)); m.label.el.onclick = () => { if (this.trip || game.scene !== this) return; game.sound.tick(); this.select(m.t); }; }   // 名牌本身也能點，手指不用對準小廟
     this.hereLabel = L.add('name me', game.profile.name || '我');
     this.placeAvatar(); this.refreshAll();
     const net = game.net;
@@ -195,6 +195,7 @@ export class MapScene {
       actions.push(net.hasSupported(t) ? { label: '🙏 已集氣，感謝你', disabled: true } : { label: '🙏 我要集氣解鎖', primary: true, fn: () => { if (net.support(t)) { game.profile.supported.push(t.id); game.addMerit(5); game.sound.chime(); } } });
       if (!here) actions.push({ label: '🧭 前往當地', fn: () => act.openTravel(game, from, t, this.options(from, t), (mode) => this.startTrip(t, mode)) });
     }
+    actions.push({ label: (game.profile.follow?.t || []).includes(t.id) ? '📌 布告欄 ⭐' : '📌 布告欄', fn: () => game.world.openBoard(game, t) });
     game.ui.card({
       title: t.name, sub: `${t.city}｜主祀 ${t.deity}`, body: t.blurb + (open ? (t.scene ? '' : '（信眾集氣達標！廟方進駐前先開放「臨時行宮」供參拜。）') : ' 目前尚未進駐，等待信眾集氣啟動。'),
       badge: open ? '已啟動' : '集氣中', badgeCls: open ? 'ok' : 'lock', here,
@@ -231,7 +232,9 @@ export class MapScene {
       }
     }
     const lens = [0]; for (let i = 1; i < pts.length; i++) lens.push(lens[i - 1] + Math.hypot(pts[i].x - pts[i - 1].x, pts[i].z - pts[i - 1].z));
-    return { pts, lens, km: Math.max(0.3, lens[lens.length - 1] * KM) };
+    // 里程：直線路段用兩地的實際距離（地圖上靠太近的宮廟有刻意拉開，照畫面長度算會多出好幾倍），繞島路段至少不短於實際距離
+    const real = distanceKm(a, b), drawn = lens[lens.length - 1] * KM;
+    return { pts, lens, km: Math.max(0.3, mode === 'plane' ? real : pts.length === 2 ? real * 1.2 : Math.max(real * 1.15, drawn)) };
   }
   vehicle(mode) {
     const g = new THREE.Group(), w = mat(0xfaf8f2), dark = mat(0x2f3540), wheel = (x, z) => { const c = cyl(0.09, 0.09, 0.06, dark, x, 0.09, z, 8); c.rotation.z = Math.PI / 2; return c; };
@@ -288,7 +291,7 @@ export class MapScene {
     const cam = this.camera; cam.aspect = w / h; cam.updateProjectionMatrix();
     const tan = Math.tan((cam.fov * Math.PI) / 360), portrait = h > w;
     // 直式螢幕下方有資訊卡，島嶼只用上方約六成的高度
-    const fit = portrait ? Math.max((40 * Math.sin(EL)) / (2 * tan) / 0.64, 21 / (2 * tan * cam.aspect)) : Math.max((40 * Math.sin(EL)) / (2 * tan), 27 / (2 * tan * cam.aspect)) * 1.22;
+    const fit = portrait ? Math.max((40 * Math.sin(EL)) / (2 * tan) / 0.56, 25.5 / (2 * tan * cam.aspect)) : Math.max((40 * Math.sin(EL)) / (2 * tan), 27 / (2 * tan * cam.aspect)) * 1.22;
     if (!(this.dist > 0) || Math.abs(this.dist - this.fit) < 0.5 || this.dist > fit * 1.15) this.dist = fit; this.fit = fit; this.portrait = portrait;
     if (!(this.curDist > 0)) this.curDist = 0;
     if (this.game.scene === this && this.game.entered) for (const id of this.markers.keys()) this.refreshMarker(id);
@@ -314,7 +317,7 @@ export class MapScene {
     } else this.follow = null;
     this.curDist = this.curDist ? this.curDist + (dist - this.curDist) * Math.min(1, dt * 3) : dist;
     this.curT = (this.curT || tgt.clone()).lerp(tgt, Math.min(1, dt * 5));
-    const shift = this.portrait && !this.trip ? this.curDist * 0.085 : 0; // 直式螢幕下方有資訊卡，畫面稍微上移
+    const shift = this.portrait && !this.trip ? this.curDist * 0.05 : 0; // 直式螢幕上方有任務列、下方有資訊卡，島嶼放在中間偏上
     this.camera.position.set(this.curT.x, this.curDist * Math.sin(EL), this.curT.z + shift + this.curDist * Math.cos(EL));
     this.camera.lookAt(this.curT.x, 0, this.curT.z + shift);
   }

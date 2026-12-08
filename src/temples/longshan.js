@@ -327,14 +327,14 @@ export function buildLongshan() {
   const stations = [
     { id: 'wash', kind: 'wash', title: '淨心瀑布', sub: '廟埕東側・淨手淨心', x: 17.9, z: 46.4, r: 2.0, face: E,
       info: '入廟參拜前，先在此洗手、沉澱心情，以清淨的身心向神明致意。' },
-    { id: 'longmen', kind: 'auto', title: '龍門', sub: '入口（東）', x: 14.4, z: 34.4, r: 2.0, info: '入廟由東側的龍門進入，西側的虎門出，取「入龍喉、出虎口」趨吉避凶之意。中間三門平時不開。' },
+    { id: 'longmen', kind: 'auto', title: '龍門', sub: '入口（東）', x: 14.4, z: 34.4, r: 2.0, rite: 'enter', info: '入廟由東側的龍門進入，西側的虎門出，取「入龍喉、出虎口」趨吉避凶之意。中間三門平時不開。' },
     { id: 'sanbao', kind: 'deity', title: '前殿・禮三寶佛', sub: '三川殿對看廳・面向正殿', x: 0, z: 27.4, r: 2.0, face: N, look: [0, 4.2, 4],
       info: '官方參拜順序：進龍門後，先在前殿合十禮敬三寶佛，再往正殿。（三寶佛在前殿內的確切位置我查不到，這裡先面向正殿行禮，不另外擺像。）' },
     { id: 'lot', kind: 'deity', title: '觀音靈籤', sub: '三川殿・籤筒', x: -5.2, z: 29.7, r: 1.5, face: N, look: [-5.2, 2.6, 16], back: 4.0,
       info: '觀音靈籤的籤筒設在三川殿。先向菩薩稟明姓名、生日、住址與想請示的一件事，抽籤後擲出聖筊才算數。', extras: ['lot', 'bwei'], cushion: false },
     { id: 'guanyin', kind: 'deity', title: '觀世音菩薩', sub: '正殿・圓通寶殿', x: 0, z: 3.0, r: 1.8, face: N, look: [0, 4.3, -4.9], statue: D.guanyin, back: 3.9, up: 2.6,
       info: '龍山寺主祀觀世音菩薩。兩側配祀文殊菩薩、普賢菩薩，殿內從祀韋馱、伽藍二護法，左右壁為十八羅漢。', extras: ['bwei'] },
-    { id: 'tiangong', kind: 'deity', title: '玉皇上帝（天公）', sub: '正殿月台・轉身朝外', x: 0, z: 12.7, r: 1.7, face: 0, look: [0, 4.4, 26],
+    { id: 'tiangong', kind: 'deity', title: '玉皇上帝（天公）', sub: '正殿月台・轉身朝外', x: 0, z: 12.7, r: 1.7, face: 0, look: [0, 4.4, 26], rite: 'incense',
       info: '拜完觀世音菩薩後，轉身朝外向天公（玉皇上帝）行禮。中庭現在只留一座觀音爐，且已全面不點香，雙手合十即可。' },
     rear('mazu', '天上聖母', '後殿中・聖母殿', 0, '聖母殿主祀天上聖母（媽祖）。同殿奉祀水仙尊王、城隍爺、註生娘娘、池頭夫人、福德正神與龍爺。'),
     rear('wenchang', '文昌帝君', '後殿東・文昌殿', 13.6, '「左文右武」以神明的視線為準，所以文昌殿在東側。主祀文昌帝君，同祀大魁星君、紫陽夫子、馬爺。'),
@@ -343,7 +343,7 @@ export function buildLongshan() {
     rear('guangong', '關聖帝君', '後殿西・關帝殿', -13.6, '關帝殿在西側，主祀關聖帝君，同殿奉祀三官大帝、地藏王菩薩。'),
     { id: 'yuelao', kind: 'deity', title: '月老神君', sub: '西廂・月老廳', x: -13.6, z: HZ, r: 1.6, face: -E, look: [-19.3, 2.6, HZ], statue: D.yuelao, back: 3.2, up: 1.9,
       info: '月下老人手持姻緣簿與紅線，掌管世間姻緣。誠心稟告後擲筊請示，得聖筊可求一條紅線。', extras: ['bwei', 'thread'] },
-    { id: 'humen', kind: 'auto', title: '虎門', sub: '出口（西）', x: -14.4, z: 34.4, r: 2.0, info: '參拜圓滿後由西側的虎門出廟。' },
+    { id: 'humen', kind: 'auto', title: '虎門', sub: '出口（西）', x: -14.4, z: 34.4, r: 2.0, rite: 'exit', info: '參拜圓滿後由西側的虎門出廟。' },
     { id: 'lamp', kind: 'lamp', title: '光明燈', sub: '東護龍・點燈祈福', x: 16.6, z: 6, r: 1.7, face: E, info: '點一盞燈，為自己或家人祈求元辰光彩、平安順遂。燈會亮在燈塔上，所有來訪的信眾都看得到。' },
     { id: 'chant', kind: 'chant', title: '誦經區', sub: '西護龍・念佛誦經', x: -17.9, z: 7.1, r: 1.4, face: N, info: '在蒲團上坐下，敲木魚念佛、誦讀《心經》。功課會自動記進你的功課簿。' },
     { id: 'bell', kind: 'auto', title: '鐘樓', sub: '東護龍屋頂', x: 15.0, z: 14, r: 1.4, info: '鐘樓在東、鼓樓在西，都建在護龍的屋頂上，是扁六角形的轎頂式重簷。平時不開放，只在除夕敲一〇八響平安鐘時開門，所以這裡不能上樓。', mute: true },
@@ -351,7 +351,7 @@ export function buildLongshan() {
     { id: 'exit', kind: 'exit', title: '山門', sub: '離開廟宇・回到地圖', x: 0, z: 56.6, r: 1.6, info: '走出山門，回到寶島神明地圖。' },
   ];
   const npcs = [
-    { id: 'volunteer', name: '志工阿姨', look: { skin: 1, hair: 1, hairColor: 0, top: 1, hat: 0, outfit: 1 }, x: 9.6, z: 41.4, rot: -0.5,
+    { id: 'volunteer', rite: 'offering', name: '志工阿姨', look: { skin: 1, hair: 1, hairColor: 0, top: 1, hat: 0, outfit: 1 }, x: 9.6, z: 41.4, rot: -0.5,
       lines: ['歡迎來到艋舺龍山寺！從東邊的龍門進、西邊的虎門出，中間三個門平常不開。', '龍山寺從民國 109 年 3 月起就全面不點香囉，雙手合十、誠心默禱就可以。', '順序是：前殿禮三寶佛、正殿拜觀世音菩薩、轉身拜天公，再到後殿聖母殿、文昌殿、關帝殿，東西廂還有華佗廳和月老廳。', '地上金色的光圈就是下一站，跟著走不會迷路！'] },
     { id: 'keeper', name: '廟公伯', look: { skin: 2, hair: 3, hairColor: 3, top: 7, hat: 0, outfit: 4 }, x: -17.2, z: 19.2, rot: Math.PI / 2,
       lines: ['龍山寺是坐北朝南的三進四合院：前殿、正殿、後殿，加上左右護龍，從空中看像一個「回」字。', '整座古蹟都是一層樓，正殿最高，大約十三公尺。鐘樓、鼓樓蓋在護龍屋頂上，平常不開放。', '正殿四面迴廊有二十二根石柱，站在高高的台基上，前面凸出來的平台叫月台。', '抽到籤之後，來我這裡的籤詩櫃拿籤詩；想點光明燈，到對面東邊的護龍。'] },
@@ -368,7 +368,7 @@ export function buildLongshan() {
     links: [{ box: [STAIR[0], STAIR[1], STAIR[2], 26], to: -1 }, { box: [STAIR[0], STAIR[1], 26, STAIR[3]], to: 0 }],
     cams: { '-1': { h: 13.5, back: 6.5 } },
     route: ['wash', 'longmen', 'sanbao', 'guanyin', 'tiangong', 'mazu', 'wenchang', 'huatuo', 'guangong', 'yuelao', 'humen'],
-    bounds: [-37.6, 23.6, -31, 58.6], spawn: { x: 0, z: 49.5, r: Math.PI },
+    bounds: [-37.6, 23.6, -31, 58.6], spawn: { x: 0, z: 49.5, r: Math.PI }, board: { x: -7.5, z: 44.6, ry: 0.35 },
     note: '龍山寺已全面不點香，請以雙手合十參拜。',
     animate(t) { waterTex.offset.y = (t * 0.6) % 1; },
   };

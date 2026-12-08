@@ -2,6 +2,8 @@
 import { h } from './ui.js';
 import { LOTS, LAMPS, WISHES, TEMPLES, LOOKS } from './data.js';
 import { outfits } from './models.js';
+import { LOT_TOPICS, LOT_READINGS } from './deities.js';
+import * as world from './world.js';
 
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const fmtDate = (ts) => { const d = new Date(ts); return `${d.getFullYear()}/${d.getMonth() + 1}/${d.getDate()}`; };
@@ -18,27 +20,45 @@ function showLot(g, temple, n) {
   g.ui.modal({ title: '求得靈籤', body: h('div', {},
     h('div', { class: 'lot' }, h('div', { class: 'no' }, `${temple.name}｜第 ${n} 籤`), h('div', { class: 'lv' }, lot.level), h('h3', {}, lot.title), h('p', { class: 'poem' }, lot.poem), h('p', { class: 'adv' }, '解曰：' + lot.advice)),
     h('p', { class: 'note' }, '※ 示範籤詩為原創示意文字，非廟方正式籤文；正式上線需取得廟方授權的籤詩與解籤內容。')),
-  actions: [{ label: '感謝指引', primary: true }] });
+  actions: [{ label: '🔍 解籤', fn: () => { setTimeout(() => openReading(g, { n, level: lot.level, title: lot.title, temple: temple.id }), 40); } }, { label: '感謝指引', primary: true }] });
+}
+// 解籤：選一件想問的事，看這支籤在那件事上的提醒（籤詩紀錄裡也能再翻出來看）
+export function openReading(g, rec) {
+  const lot = LOTS.find((l) => l.title === rec.title) || LOTS[rec.n % LOTS.length], table = LOT_READINGS[rec.level] || {};
+  const out = h('div', { class: 'reading' }, h('p', { class: 'lead' }, '想問哪一方面？選一項。')), chips = h('div', { class: 'chips' });
+  chips.append(...LOT_TOPICS.map((t) => h('button', { class: 'pill', on: { click: (e) => {
+    g.sound.tick(); chips.querySelectorAll('.pill').forEach((c) => c.classList.toggle('on', c === e.currentTarget));
+    out.replaceChildren(h('h4', {}, `${t.icon} ${t.name}`), h('p', { class: 'dex-text' }, table[t.id] || '這支籤在這件事上沒有特別的提醒，照平常心去做就好。'));
+    world.rite(g, 'reading');
+  } } }, `${t.icon} ${t.name}`)));
+  g.ui.modal({ title: `解籤｜第 ${rec.n} 籤`, lead: `${rec.level}・${rec.title}`, wide: true,
+    body: h('div', {}, h('div', { class: 'lot small' }, h('p', { class: 'poem' }, lot.poem), h('p', { class: 'adv' }, '解曰：' + lot.advice)), chips, out,
+      h('p', { class: 'note' }, '※ 示範解籤是依籤的等第寫的原創通則文字，不是廟方解籤人員的解說，僅供參考。籤詩是提醒，路還是自己走。')),
+    actions: [{ label: '知道了', primary: true }] });
 }
 
 // ───────── 參拜面板 ─────────
 // api：{ bow(n), kneel(on), bwei(), lot(), close() }，前四個回傳 Promise，動作演完才解鎖按鈕
+// 版面（手機優先）：上緣一列是「離開｜這一站｜認識」，位置固定不會跳；下緣只留一句提示、一列可橫滑的祈願、
+// 一顆大的參拜鈕和一列次要動作，盡量不蓋住畫面中間的自己與神像。站點說明收進「認識」裡。
 export function openWorship(g, s, api) {
-  const el = document.getElementById('worship'); let n = 0, busy = false, kneeling = false, wish = '';
-  const dots = [0, 1, 2].map(() => h('i')), said = h('p', { class: 'said' });
+  const el = document.getElementById('worship'); let n = 0, busy = false, kneeling = false, wish = '', canLeave = false;
+  const dots = [0, 1, 2].map(() => h('i')), said = h('p', { class: 'said' }, '合十，在心裡報上姓名，說出想說的話');
   const say = (...kids) => said.replaceChildren(...kids);
   const lock = async (fn) => { if (busy) return; busy = true; el.classList.add('busy'); try { await fn(); } finally { busy = false; el.classList.remove('busy'); } };
-  const bowLabel = () => (n >= 3 ? '✅ 參拜圓滿' : (kneeling ? ['🙇 一叩首', '🙇 再叩首', '🙇 三叩首'] : ['🙏 一拜', '🙏 再拜', '🙏 三拜'])[n]);
-  const bowBtn = h('button', { class: 'btn primary', on: { click: () => lock(async () => {
-    if (n >= 3) return; n++; dots[n - 1].classList.add('on');
-    await api.bow(n); bowBtn.textContent = bowLabel();
-    if (n === 3) { bowBtn.disabled = true; say(`參拜圓滿，功德 +10。${wish ? '已向' + s.title + '祈求「' + wish + '」。' : ''}`); g.ui.refreshMe(); g.save(); }
-  }) } }, bowLabel());
+  const bowText = h('span', {}), bowLabel = () => (n >= 3 ? '✅ 參拜圓滿' : (kneeling ? ['🙇 一叩首', '🙇 再叩首', '🙇 三叩首'] : ['🙏 一拜', '🙏 再拜', '🙏 三拜'])[n]);
+  const paint = () => { bowText.textContent = bowLabel(); };
+  const bowBtn = h('button', { class: 'btn primary w-bow', on: { click: () => { if (n >= 3) { if (canLeave) close(); return; } lock(async () => {
+    n++; dots[n - 1].classList.add('on');
+    await api.bow(n); paint();
+    if (n === 3) { bowBtn.classList.add('done'); say(`參拜圓滿，功德 +10。${wish ? '已向' + s.title + '祈求「' + wish + '」。' : ''}`); g.ui.refreshMe(); g.save(); setTimeout(() => { canLeave = true; bowText.textContent = '✅ 參拜圓滿・離開'; }, 3400); }
+  }); } } }, bowText, h('span', { class: 'bows' }, dots));
+  paint();
   const kneelBtn = h('button', { class: 'btn', on: { click: () => lock(async () => {
-    kneeling = !kneeling; await api.kneel(kneeling); kneelBtn.textContent = kneeling ? '🧍 起身' : '🧎 跪拜'; bowBtn.textContent = bowLabel();
+    kneeling = !kneeling; await api.kneel(kneeling); kneelBtn.textContent = kneeling ? '🧍 起身' : '🧎 跪拜'; if (n < 3) paint();
   }) } }, '🧎 跪拜');
   const toss = async () => { say('筊杯擲出……'); const k = await api.bwei(); say(h('b', {}, BWEI[k].name + '　'), BWEI[k].desc); return k; };
-  const chips = h('div', { class: 'chips' }, WISHES.map((w) => h('button', { class: 'cp', on: { click: (e) => { wish = wish === w ? '' : w; chips.querySelectorAll('.cp').forEach((c) => c.classList.toggle('on', c === e.target && !!wish)); say(wish ? `心中默禱：祈求${wish}` : ''); g.sound.tick(); } } }, w)));
+  const chips = h('div', { class: 'w-wish' }, h('span', { class: 'lab' }, '祈求'), WISHES.map((w) => h('button', { class: 'cp', on: { click: (e) => { wish = wish === w ? '' : w; chips.querySelectorAll('.cp').forEach((c) => c.classList.toggle('on', c === e.currentTarget && !!wish)); say(wish ? `心中默禱：祈求${wish}` : '合十，在心裡報上姓名，說出想說的話'); g.sound.tick(); } } }, w)));
   const close = () => { if (busy) return; el.classList.add('hidden'); el.replaceChildren(); el.className = 'worship hidden'; document.body.classList.remove('worshiping'); g.input.enabled = true; api.close(); };
   const extra = [];
   if (s.extras?.includes('bwei')) extra.push(h('button', { class: 'btn', on: { click: () => lock(toss) } }, '🌙 擲筊'));
@@ -56,9 +76,11 @@ export function openWorship(g, s, api) {
   }) } }, '🧵 求紅線'));
   el.className = 'worship';
   el.replaceChildren(
-    h('div', { class: 'w-top' }, h('h2', {}, s.title), h('p', {}, s.sub)),
-    h('div', { class: 'w-bot' }, h('div', { class: 'w-in' }, h('p', { class: 'info' }, s.info), chips, said, h('div', { class: 'bows' }, dots),
-      h('div', { class: 'actions' }, bowBtn, kneelBtn, extra, h('button', { class: 'btn ghost', on: { click: close } }, '離開')))));
+    h('div', { class: 'w-top' }, h('div', { class: 'p-nav' },
+      h('button', { class: 'p-navb', on: { click: close } }, '‹ 離開'),
+      h('div', { class: 'w-title' }, h('b', {}, s.title), h('small', {}, s.sub)),
+      h('button', { class: 'p-navb', 'aria-label': '認識這一站', on: { click: () => { if (!busy) { g.sound.tick(); world.openShrine(g, g.scene.temple, s); } } } }, '📖 認識'))),
+    h('div', { class: 'w-bot' }, h('div', { class: 'w-in' }, said, chips, bowBtn, h('div', { class: 'w-more' }, kneelBtn, extra))));
   document.body.classList.add('worshiping'); g.input.enabled = false;
 }
 
@@ -123,10 +145,10 @@ export function openPassport(g) {
   g.ui.modal({ title: `${p.name || '信眾'} 的朝聖護照`, lead: `累積功德 ${p.merit}`, wide: true, body: h('div', {},
     h('div', { class: 'stats' }, stat(s.pray, '參拜（次）'), stat(s.chant, '念佛（聲）'), stat(s.sutra, '誦經（部）'), stat(s.lamps, '點燈（盞）'), stat(Math.round(s.km), '朝聖里程（公里）'), stat(s.bwei, '擲筊（次）')),
     h('h4', {}, '朝聖紀念章'),
-    h('div', { class: 'stamps' }, TEMPLES.map((t) => { const st = p.stamps[t.id]; return h('div', { class: 'stamp' + (st ? ' got' : '') }, h('span', {}, t.name, st ? h('small', { style: 'display:block;font-size:10px' }, `×${st.count}`) : null)); })),
+    h('div', { class: 'stamps' }, TEMPLES.map((t) => { const st = p.stamps[t.id]; return h('div', { class: 'stamp' + (st ? ' got' : '') }, h('span', {}, t.name, st ? h('small', { style: 'display:block;font-size:12px' }, `×${st.count}`) : null)); })),
     p.thread ? h('h4', {}, '隨身信物') : null, p.thread ? h('div', { class: 'item' }, h('span', { class: 'ic' }, '🧵'), h('span', { class: 'col' }, h('b', {}, '月老紅線'), h('small', {}, '於艋舺龍山寺月老神君前求得'))) : null,
     p.lots.length ? h('h4', {}, '籤詩紀錄') : null,
-    h('div', { class: 'list' }, p.lots.slice(0, 8).map((l) => h('div', { class: 'item' }, h('span', { class: 'ic' }, '🎋'), h('span', { class: 'col' }, h('b', {}, `第 ${l.n} 籤｜${l.title}`), h('small', {}, `${TEMPLES.find((t) => t.id === l.temple)?.name || ''}｜${l.level}`)), h('span', { class: 'r' }, fmtDate(l.ts))))),
+    h('div', { class: 'list' }, p.lots.slice(0, 8).map((l) => h('button', { class: 'item', on: { click: () => { g.sound.tick(); openReading(g, l); } } }, h('span', { class: 'ic' }, '🎋'), h('span', { class: 'col' }, h('b', {}, `第 ${l.n} 籤｜${l.title}`), h('small', {}, `${TEMPLES.find((t) => t.id === l.temple)?.name || ''}｜${l.level}`)), h('span', { class: 'r' }, '解籤 ▸')))),
     h('p', { class: 'note' }, '※ 原型示範版：紀錄只存在這台裝置的瀏覽器裡，尚未綁定帳號，換裝置不會同步。')),
   actions: [{ label: '📒 功課簿', fn: () => { setTimeout(() => g.openJournal(), 50); } }, { label: '👤 修改角色', fn: () => { setTimeout(() => g.openCreator(), 50); } }, { label: '關閉', primary: true }] });
 }
