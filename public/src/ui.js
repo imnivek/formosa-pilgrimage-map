@@ -16,15 +16,23 @@ const $ = (id) => document.getElementById(id);
 export class UI {
   constructor(game) {
     this.game = game; this.primary = null; this.modals = [];
-    this.el = { hud: $('hud'), card: $('card'), guide: $('guide'), trip: $('trip'), toasts: $('toasts'), modal: $('modal'), emotes: $('emotes') };
-    const tap = (id, fn) => { $(id).onclick = () => { game.sound.tick(); fn(); }; };
+    this.el = { hud: $('hud'), card: $('card'), guide: $('guide'), trip: $('trip'), toasts: $('toasts'), modal: $('modal'), emotes: $('emotes'), minimap: $('minimap'), autowalk: $('autowalk-pill') };
+    const tap = (id, fn) => { const el = $(id); if (el) el.onclick = () => { game.sound.tick(); fn(); }; };
     tap('btn-me', () => game.openPassport()); tap('btn-list', () => game.openTempleList());
     tap('btn-mood', () => game.scene?.cycleMood?.());
     tap('btn-lantern', () => game.scene?.toggleLantern?.());
+    tap('minimap-wrap', () => game.scene?.openMap?.());
+    tap('aw-cancel', () => game.scene?.cancelAutoWalk?.(false));
     tap('btn-dex', () => game.world.openPantheon(game)); tap('btn-cal', () => game.world.openCalendar(game, game.world.soon(game).length > 0)); tap('btn-menu', () => game.world.openHub(game));
     $('btn-emote').onclick = () => this.el.emotes.classList.toggle('hidden');
     for (const e of EMOTES) this.el.emotes.append(h('button', { on: { click: () => { game.scene?.emote?.(e); this.el.emotes.classList.add('hidden'); } } }, e));
     addEventListener('keydown', (e) => { if (e.key === 'Escape' && this.modals.length) this.modals[this.modals.length - 1].close(); });
+  }
+  refreshAutoWalk(info) {
+    const el = this.el.autowalk; if (!el) return;
+    el.classList.toggle('hidden', !info);
+    if (!info) return;
+    el.querySelector('.aw-txt').textContent = `前往「${info.title}」・剩餘 ${Math.max(1, Math.round(info.dist))} 公尺`;
   }
   show(on) { this.el.hud.classList.toggle('hidden', !on); }
   setMode(mode) { document.body.classList.remove('mode-map', 'mode-temple'); document.body.classList.add('mode-' + mode); this.show(true); this.refreshMe(); this.badge(); this.el.emotes.classList.add('hidden'); }

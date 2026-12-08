@@ -41,6 +41,15 @@
     </div>
     <button id="quest" class="quest hidden" aria-label="初心任務"><span class="n"></span><span class="txt"></span><span class="go">▸</span></button>
     <div id="guide" class="guide hidden"><span class="arrow">➤</span><span class="txt"></span><span class="dist"></span></div>
+    <button id="minimap-wrap" class="minimap-wrap" aria-label="開啟廟內導覽地圖">
+      <canvas id="minimap" width="112" height="112"></canvas>
+      <span class="mm-tag">🗺️ 廟內地圖</span>
+    </button>
+    <div id="autowalk-pill" class="autowalk-pill hidden">
+      <span class="aw-ic">🧭</span>
+      <span class="aw-txt">自動尋路中</span>
+      <button id="aw-cancel" class="aw-stop" aria-label="取消自動尋路">取消</button>
+    </div>
     <div id="trip" class="trip hidden">
       <div class="trip-row"><span class="icon"></span><div class="col"><b class="title"></b><small class="meta"></small></div><button class="skip">略過 ▸</button></div>
       <div class="bar"><i></i></div>

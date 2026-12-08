@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { mat, box, cyl, add, plaque, mergeStatic, makeFadeable, C } from '../gfx.js';
 import { hall, lantern, lanternRow, burner, offeringTable, tree, pot, slabMat, brickMat } from '../arch.js';
 import { buildDeity } from '../deity.js';
+import { prop } from '../models.js';
 
 export function buildGeneric(temple) {
   const root = new THREE.Group(), S = new THREE.Group(); root.add(S);
@@ -17,6 +18,10 @@ export function buildGeneric(temple) {
   const statue = put(buildDeity(temple.deityKind, 1.05), 0, 2.0, -10.6);
   put(plaque(temple.deity, { w: 2.8, h: 0.5, bg: '#7a1f1a' }), 0, 1.6, -9.14);
   put(offeringTable(3.4), 0, 0.6, -6.2);
+  // 行宮殿前右側擺設醒目朱金大籤筒，走上前即可直接抽靈籤
+  S.add(box(1.05, 0.88, 0.88, mat(0x9c2a22), 3.0, 0.44, -2.6)); S.add(box(1.16, 0.08, 0.98, C.gold(), 3.0, 0.91, -2.6));
+  const hallLot = prop('lot_tube', 2.45); hallLot.position.set(3.0, 0.96, -2.6); S.add(hallLot); boxes.push([2.4, 3.6, -3.1, -2.1]);
+  put(plaque('求籤處', { w: 1.1, h: 0.38, bg: '#7a1f1a' }), 3.0, 0.5, -2.12);
   put(plaque(temple.name, { w: Math.min(5, 0.8 * [...temple.name].length), h: 0.95 }), 0, 4.75, -3.72);
   lanternRow(S, -4.4, 4.4, 4.2, -3.5, 2, 0.42);
   put(burner(1.05), 0, 0, 7.2); circles.push([0, 7.2, 1.15]);   // 香爐放在廟埕中央，不擋參拜鏡頭
@@ -34,6 +39,8 @@ export function buildGeneric(temple) {
   const stations = [
     { id: 'main', kind: 'deity', deity: temple.deityKind, title: temple.deity, sub: `${temple.name}・主祀（可求籤）`, x: 0, z: -1.5, r: 1.5, face: Math.PI, look: [0, 3.5, -10.6], statue, back: 5,
       info: `${temple.blurb} 這裡是信眾集氣啟動的臨時行宮，廟方正式進駐後將依實景重建。`, extras: ['lot', 'bwei'] },
+    { id: 'lot_main', kind: 'lot', title: '🎋 行宮求籤筒', sub: '殿前右側・走近即可搖籤', x: 3.0, z: -0.9, r: 1.55, face: Math.PI,
+      info: `走到${temple.name}殿前的朱金大籤筒旁，即可直接雙手捧筒搖籤、擲筊請示靈籤。` },
     { id: 'burner', kind: 'auto', title: '香爐', sub: '廟埕中央', x: 0, z: 9.6, r: 1.5, rite: 'incense', info: '傳統上先在這裡朝外拜天公，再進殿拜主神。這個世界裡不點香，雙手合十就可以。', quiet: true },
     { id: 'exit', kind: 'exit', title: '廟門', sub: '離開廟宇・回到地圖', x: 0, z: 24.4, r: 1.8, info: '回到寶島神明地圖。' },
   ];

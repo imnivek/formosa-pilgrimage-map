@@ -467,4 +467,97 @@ body.walking .quest, body.walking .guide { opacity: .72; }
 .hq-opts { display: flex; flex-direction: column; gap: 8px; }
 .h-qres { margin-top: 10px; font-size: 13px; font-weight: 700; color: var(--ok); }
 
+/* ══════════ v0.6：廟內互動小地圖、RPG 自動尋路、古蹟實景典藏框、手機求籤最佳化 ══════════ */
+/* 手機參拜列：次要動作自動換行成整齊兩列，避免求籤／獻供品按鈕被擠扁 */
+.w-more { flex-wrap: wrap; }
+.w-more .btn { flex: 1 1 calc(33% - 6px); min-width: 96px; font-size: 14px; }
+@media (max-width: 440px) {
+  .w-more { gap: 6px; }
+  .w-more .btn { flex: 1 1 calc(33% - 5px); min-width: 86px; min-height: 44px; font-size: 13px; padding: 0 6px; }
+  .w-more .btn.gold { flex: 1 1 46%; font-size: 14px; }
+}
+
+/* 浮動廟內小地圖 HUD */
+.minimap-wrap {
+  position: absolute; top: calc(64px + var(--sat)); left: calc(10px + var(--sal));
+  width: 116px; height: 116px; padding: 3px; border-radius: 18px; overflow: hidden;
+  background: rgba(255, 248, 234, .92); border: 2px solid rgba(217, 164, 65, .85);
+  box-shadow: 0 6px 20px rgba(74, 44, 26, .28); display: flex; flex-direction: column;
+  backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+  transition: transform .15s ease, opacity .35s ease; z-index: 4;
+}
+.minimap-wrap:active { transform: scale(.95); }
+.minimap-wrap canvas { width: 100%; height: 100%; display: block; border-radius: 13px; }
+.mm-tag {
+  position: absolute; left: 50%; bottom: 4px; transform: translateX(-50%);
+  padding: 1px 7px; border-radius: 99px; background: rgba(74, 44, 26, .82);
+  color: #fff8ea; font-size: 10px; font-weight: 700; white-space: nowrap; pointer-events: none;
+}
+body.mode-map .minimap-wrap, body.worshiping .minimap-wrap, body.intro-on .minimap-wrap { display: none !important; }
+body.walking .minimap-wrap { opacity: .82; }
+@media (max-width: 640px) {
+  .minimap-wrap { width: 92px; height: 92px; top: calc(60px + var(--sat)); border-radius: 15px; }
+  .mm-tag { font-size: 9px; padding: 1px 6px; }
+}
+
+/* 自動尋路浮動狀態條 */
+.autowalk-pill {
+  position: absolute; left: 50%; bottom: calc(18px + var(--sab)); transform: translateX(-50%);
+  display: flex; align-items: center; gap: 8px; padding: 7px 8px 7px 14px; border-radius: 99px;
+  background: rgba(74, 44, 26, .9); color: #fff8ea; border: 1.5px solid rgba(246, 217, 138, .75);
+  box-shadow: 0 6px 20px rgba(0, 0, 0, .32); font-size: 13px; font-weight: 700; white-space: nowrap;
+  max-width: calc(100vw - 24px); z-index: 6; animation: rise .2s;
+}
+.autowalk-pill .aw-txt { overflow: hidden; text-overflow: ellipsis; }
+.autowalk-pill .aw-stop {
+  padding: 4px 11px; border-radius: 99px; background: var(--red); color: #fff;
+  font-size: 12px; font-weight: 700; flex: none;
+}
+body.worshiping .autowalk-pill, body.intro-on .autowalk-pill { display: none !important; }
+
+/* 全廟互動導覽大地圖彈窗 */
+.tmap-wrap { display: flex; flex-direction: column; gap: 10px; }
+.tmap-box {
+  width: 100%; height: min(44vh, 340px); border-radius: 18px; overflow: hidden;
+  border: 2px solid var(--gold); background: #f7ecd6; box-shadow: inset 0 2px 10px rgba(74, 44, 26, .12);
+}
+.tmap-canvas { width: 100%; height: 100%; display: block; touch-action: manipulation; }
+.tmap-legend { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px 14px; font-size: 12px; color: var(--ink-l); font-weight: 600; }
+.tmap-legend span { display: inline-flex; align-items: center; gap: 5px; }
+.tmap-legend i { display: inline-block; width: 10px; height: 10px; border-radius: 50%; }
+.tmap-seg { margin: 0; }
+.tmap-seg button { font-size: 12px; min-height: 36px; padding: 0 6px; }
+.tmap-list { display: flex; flex-direction: column; gap: 6px; max-height: 220px; overflow-y: auto; }
+.tmap-item {
+  display: flex; align-items: center; gap: 10px; padding: 9px 12px; border-radius: 14px;
+  background: var(--paper); text-align: left; width: 100%; transition: transform .1s, background .15s;
+}
+.tmap-item.on { background: #fff; box-shadow: inset 0 0 0 2px var(--gold); }
+.tmap-item:active { transform: scale(.985); }
+.tm-ic { width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center; font-size: 16px; color: #fff; flex: none; }
+.tmap-item .col { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.tmap-item b { font-size: 14px; color: var(--ink); }
+.tmap-item small { font-size: 12px; color: var(--ink-l); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tm-ok { font-style: normal; color: var(--ok); }
+.tm-go { font-size: 12px; font-weight: 700; color: var(--red-d); white-space: nowrap; }
+
+/* 古蹟實景典藏相框（取代原本陽春示意圖） */
+.h-photo-frame {
+  position: relative; width: 100%; aspect-ratio: 16 / 9; border-radius: 18px; overflow: hidden;
+  border: 2.5px solid var(--gold); background: #2a1810; margin-bottom: 12px;
+  box-shadow: 0 8px 24px rgba(74, 44, 26, .26);
+}
+.hp-img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.hp-cap {
+  position: absolute; left: 0; right: 0; bottom: 0; padding: 22px 12px 9px;
+  background: linear-gradient(transparent, rgba(28, 14, 8, .82));
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+}
+.hp-badge {
+  padding: 3px 9px; border-radius: 99px; background: rgba(217, 164, 65, .92);
+  color: #3a2208; font-size: 11px; font-weight: 700; white-space: nowrap;
+}
+.hp-sub { color: #fff8ea; font-size: 12px; font-weight: 600; text-shadow: 0 1px 4px rgba(0, 0, 0, .6); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+
 

@@ -21,7 +21,8 @@ import { openPractice } from '../practice.js';
 import * as world from '../world.js';
 import { MOODS, MOOD_ORDER, defaultMood, createSkyDome, createMotes, createSunbeam, createIncenseSmoke, spawnBlessingAura, spawnPrayerOrb, spawnFootstepPuff } from '../atmosphere.js';
 import { deityBlessing } from '../blessings.js';
-import { buildOffering3D, buildHandheldLantern, heritageSVG, LONGSHAN_HERITAGE } from '../offerings.js';
+import { buildOffering3D, buildHandheldLantern, LONGSHAN_HERITAGE } from '../offerings.js';
+import { findPath, drawTempleMap, openTempleMap } from '../minimap.js';
 
 // 表情對應的身體動作（自己與其他信眾共用）
 const EMOTE_ACT = { '👋': 'wave', '👏': 'clap', '🎉': 'cheer', '😊': 'nod', '感恩': 'nod' };
@@ -200,12 +201,88 @@ export class TempleScene {
     for (const b of this.sunbeams) b.uniforms.uOpacity.value += (b.baseOp * (m.rayOp / 0.22) - b.uniforms.uOpacity.value) * k;
   }
   exit() {
-    this.introEnd?.(); this.seek = null; document.body.classList.remove('walking');
+    this.introEnd?.(); this.cancelAutoWalk?.(true); this.seek = null; document.body.classList.remove('walking');
     if (this.handLantern) { this.handLantern.parent?.remove(this.handLantern); this.handLantern = null; this.game.ui.refreshLantern?.(false); }
     this.offs.forEach((f) => f()); this.offs = []; this.clearRemotes();
     this.timers = []; this.tickers.clear(); perform.clear(this); this.me.release();
     this.game.labels.clear(); this.game.ui.showStation(null); this.game.ui.guide(''); this.game.input.onAction = null; this.game.labelsHidden = false;
     bend.value = 0;
+  }
+  openMap() {
+    if (this.mode !== 'walk') return;
+    openTempleMap(this);
+  }
+  buildTrail3D(path, dest) {
+    this.clearTrail3D();
+    const g = new THREE.Group();
+    const dotGeo = new THREE.SphereGeometry(0.11, 10, 10);
+    const dotMat = patch(new THREE.MeshBasicMaterial({ color: 0xffd34d, transparent: true, opacity: 0.78 }));
+    let prev = { x: this.pos.x, z: this.pos.z };
+    for (const pt of path) {
+      const d = Math.hypot(pt.x - prev.x, pt.z - prev.z);
+      const n = Math.max(1, Math.floor(d / 2.4));
+      for (let i = 1; i <= n; i++) {
+        const t = i / n, x = prev.x + (pt.x - prev.x) * t, z = prev.z + (pt.z - prev.z) * t;
+        const m = new THREE.Mesh(dotGeo, dotMat);
+        m.position.set(x, this.H(x, z) + 0.24, z);
+        m.userData.phase = i * 0.6;
+        g.add(m);
+      }
+      prev = pt;
+    }
+    const ring = new THREE.Mesh(new THREE.RingGeometry(0.45, 0.72, 32), patch(new THREE.MeshBasicMaterial({ color: 0xffc533, transparent: true, opacity: 0.85, side: THREE.DoubleSide, depthWrite: false })));
+    ring.rotation.x = -Math.PI / 2;
+    ring.position.set(dest.x, this.H(dest.x, dest.z) + 0.09, dest.z);
+    g.add(ring); g.userData.ring = ring;
+    this.scene.add(g); this.trail3D = g;
+  }
+  clearTrail3D() {
+    if (!this.trail3D) return;
+    this.scene.remove(this.trail3D);
+    this.trail3D = null;
+  }
+  cancelAutoWalk(quiet = false) {
+    if (!this.autoWalk) return;
+    this.autoWalk = null;
+    this.clearTrail3D();
+    this.game.ui.refreshAutoWalk?.(null);
+    if (!quiet) this.game.ui.toast('已切換回手動移動');
+  }
+  autoWalkTo(s) {
+    if (!s || this.mode !== 'walk') return false;
+    const targetLv = s.level || 0;
+    if (targetLv !== this.level) {
+      const link = (this.def.links || []).find((l) => l.to === targetLv);
+      if (link) {
+        const lx = (link.box[0] + link.box[1]) * 0.5, lz = (link.box[2] + link.box[3]) * 0.5;
+        const path = findPath(this, this.pos.x, this.pos.z, lx, lz, this.level) || [{ x: lx, z: lz }];
+        this.autoWalk = { target: s, finalTarget: s, path, idx: 0, title: s.title, stuckT: 0, lastX: this.pos.x, lastZ: this.pos.z };
+        this.seek = s; this.buildTrail3D(path, { x: lx, z: lz });
+        this.game.ui.toast(`🧭 自動前往「${s.title}」`);
+        return true;
+      }
+      this.level = targetLv; this.pos.x = s.x; this.pos.z = s.z; this.y = this.H(s.x, s.z); this.rot = s.face ?? Math.PI;
+      this.setStation(s, true); this.game.ui.toast(`✨ 已抵達「${s.title}」`);
+      return true;
+    }
+    const path = findPath(this, this.pos.x, this.pos.z, s.x, s.z, this.level);
+    if (!path) {
+      this.pos.x = s.x; this.pos.z = s.z; this.y = this.H(s.x, s.z); this.rot = s.face ?? Math.PI;
+      this.setStation(s, true); this.game.ui.toast(`✨ 已抵達「${s.title}」`);
+      return true;
+    }
+    this.autoWalk = { target: s, path, idx: 0, title: s.title, stuckT: 0, lastX: this.pos.x, lastZ: this.pos.z };
+    this.seek = s; this.buildTrail3D(path, s);
+    this.game.ui.toast(`🧭 自動前往「${s.title}」（移動方向鍵可隨時接管）`);
+    return true;
+  }
+  autoWalkToPoint(x, z) {
+    if (this.mode !== 'walk') return false;
+    const path = findPath(this, this.pos.x, this.pos.z, x, z, this.level);
+    if (!path) { this.game.ui.toast('找不到通往該處的路線'); return false; }
+    this.autoWalk = { target: null, dest: { x, z }, path, idx: 0, title: '指定地點', stuckT: 0, lastX: this.pos.x, lastZ: this.pos.z };
+    this.buildTrail3D(path, { x, z });
+    return true;
   }
   toggleLantern() {
     if (this.handLantern) {
@@ -282,14 +359,15 @@ export class TempleScene {
     const q = this.game.quest?.target(this.temple.id), qs = q && this.stations.find((x) => x.id === q.st);
     return qs ? { s: qs, text: `🌱 往 ${qs.title}` } : null;
   }
-  // 從圖鑑或尋神按「帶我去」：把箭頭指向那一站，走到就取消
-  seekTo(id) { const s = this.stations.find((x) => x.id === id); if (!s) return false; this.seek = s; this.guide(); return true; }
+  // 從圖鑑或尋神按「帶我去」：直接啟動自動尋路帶信眾走過去
+  seekTo(id) { const s = this.stations.find((x) => x.id === id); if (!s) return false; this.seek = s; this.guide(); this.autoWalkTo(s); return true; }
 
   // ───────── 站點互動 ─────────
   actionsFor(s) {
     const g = this.game, more = s.more ? s.more(this) : [];
     switch (s.kind) {
       case 'deity': return [{ label: '🙏 合十參拜', primary: true, fn: () => this.startWorship(s) }, ...(world.stationDeities(this.temple, s).length ? [{ label: '📖 認識祂', fn: () => world.openShrine(g, this.temple, s) }] : []), ...more];
+      case 'lot': return [{ label: '🎋 搖籤求靈籤', primary: true, fn: () => this.drawLotAtTube(s) }, { label: '🌙 擲筊請示', fn: () => this.tossBweiAtTube(s) }, ...more];
       case 'board': return [{ label: '📌 看布告欄', primary: true, fn: () => world.openBoard(g, this.temple) }, { label: '🎬 進場介紹', fn: () => g.intro(this, true) }];
       case 'wash': return [{ label: '💧 淨手淨心', primary: true, fn: () => this.busy(s, async () => { await perform.wash(this); g.ui.toast('雙手洗淨，心也靜下來了'); this.complete(s.id); g.addMerit(3); world.rite(g, 'wash'); }) }];
       case 'lamp': return [{ label: '🪔 點燈祈福', primary: true, fn: () => act.openLamp(g, this.temple, () => { this.complete(s.id); world.rite(g, 'lamp'); this.busy(s, () => perform.offer(this, 'lotus_lamp')); }) }, { label: '看看燈牆', fn: () => act.openLampWall(g, this.temple) }];
@@ -459,16 +537,60 @@ export class TempleScene {
     });
   }
 
-  // 古蹟細節特寫賞析：鏡頭推近建築國寶、柔焦背景並打開視覺化知識小考卡
+  // 走到實體 3D 籤筒前直接求籤（搖籤＋擲筊請示＋展開宣紙靈籤卷軸）
+  drawLotAtTube(s) {
+    const g = this.game;
+    this.busy(s, async () => {
+      g.ui.toast('🎋 雙手捧起籤筒，心中默念想請示的事……');
+      const no = await perform.shakeLot(this);
+      g.ui.toast(`抽出第 ${no} 籤！擲筊請示神明是否賜予此籤……`);
+      await new Promise((r) => setTimeout(r, 850));
+      const k = await perform.throwBwei(this);
+      this.after(4.2, () => world.rite(g, 'lot'));
+      if (k === 'sheng') {
+        g.ui.toast(`✨ 聖筊！就是第 ${no} 籤`);
+        await new Promise((r) => setTimeout(r, 650));
+        act.showLot(g, this.temple, no);
+      } else {
+        g.ui.toast(`${act.BWEI[k].name}｜這支不是你的籤，可再搖一次喔`);
+      }
+    });
+  }
+  tossBweiAtTube(s) {
+    const g = this.game;
+    this.busy(s, async () => {
+      g.ui.toast('🌙 雙手合十，擲筊請示神明……');
+      const k = await perform.throwBwei(this);
+      this.after(3.5, () => world.rite(g, 'bwei'));
+      g.ui.toast(`${act.BWEI[k].name}｜${act.BWEI[k].desc}`);
+    });
+  }
+  // 從指定特寫鏡頭即時拍攝高畫質 3D 實景寫真（作為實景典藏圖的無縫備援）
+  captureHeritagePhoto(s) {
+    if (!s.cam) return '';
+    try {
+      const r = this.game.renderer, snapCam = new THREE.PerspectiveCamera(s.cam.fov || 36, 16 / 9, 0.3, 250);
+      snapCam.position.set(...s.cam.p); snapCam.lookAt(...s.cam.t);
+      const meVis = this.me.group.visible, bVis = this.beacon.visible;
+      this.me.group.visible = false; this.beacon.visible = false;
+      const oldBend = bend.value; bend.value = 0;
+      r.render(this.scene, snapCam);
+      const url = this.game.canvas.toDataURL('image/jpeg', 0.9);
+      bend.value = oldBend; this.me.group.visible = meVis; this.beacon.visible = bVis;
+      return url;
+    } catch { return ''; }
+  }
+  // 古蹟細節特寫賞析：鏡頭推近建築國寶、柔焦背景並打開實景典藏賞析卡
   inspectHeritage(s) {
     const g = this.game, p = g.profile; p.heritage ||= {};
     const first = !p.heritage[s.id];
     if (first) { p.heritage[s.id] = Date.now(); g.addMerit(10, false); g.save(); }
     g.sound.qing();
+    const photoUrl = this.captureHeritagePhoto(s);
     if (s.cam) this.focus = { p: new THREE.Vector3(...s.cam.p), pp: new THREE.Vector3(...s.cam.p), t: new THREE.Vector3(...s.cam.t), tp: new THREE.Vector3(...s.cam.t), fov: s.cam.fov || 38, range: 4.5 };
     g.labelsHidden = true;
     const got = Object.keys(p.heritage).length, total = LONGSHAN_HERITAGE.length;
-    act.openHeritage(g, s, { got, total, svg: heritageSVG(s.art), onClose: () => { this.focus = null; g.labelsHidden = false; } });
+    act.openHeritage(g, s, { got, total, photoUrl, onClose: () => { this.focus = null; g.labelsHidden = false; } });
   }
 
   // 修行：在蒲團上盤坐，敲木魚念佛、誦經、靜坐（功課由 practice.js 自動記錄）
@@ -527,14 +649,56 @@ export class TempleScene {
     }
     this.orbT = Math.max(0, this.orbT - dt);
 
-    // 移動（平滑加減速慣性、細微過彎傾角、柔和腳步聲與微塵）
+    // 移動（平滑加減速慣性、自動尋路接管、細微過彎傾角、柔和腳步聲與微塵）
     let moving = false;
     if (this.mode === 'walk') {
-      const v0 = game.input.get(), cy = Math.cos(this.orbA.yaw), sy = Math.sin(this.orbA.yaw), v = { x: v0.x * cy + v0.y * sy, y: -v0.x * sy + v0.y * cy };
-      const mag = Math.min(1, Math.hypot(v0.x, v0.y));
-      const tvx = mag ? (v.x / Math.hypot(v.x, v.y)) * 5.6 * mag : 0;
-      const tvz = mag ? (v.y / Math.hypot(v.x, v.y)) * 5.6 * mag : 0;
-      const accel = mag ? Math.min(1, dt * 13) : Math.min(1, dt * 16);
+      const v0 = game.input.get(), manualMag = Math.min(1, Math.hypot(v0.x, v0.y));
+      if (manualMag > 0.12 && this.autoWalk) this.cancelAutoWalk(true);
+      let tvx = 0, tvz = 0;
+      if (manualMag > 0.01) {
+        const cy = Math.cos(this.orbA.yaw), sy = Math.sin(this.orbA.yaw), v = { x: v0.x * cy + v0.y * sy, y: -v0.x * sy + v0.y * cy };
+        tvx = (v.x / Math.hypot(v.x, v.y)) * 5.6 * manualMag;
+        tvz = (v.y / Math.hypot(v.x, v.y)) * 5.6 * manualMag;
+      } else if (this.autoWalk) {
+        const aw = this.autoWalk, wp = aw.path[aw.idx];
+        if (!wp) {
+          this.cancelAutoWalk(true);
+        } else {
+          const dx = wp.x - pos.x, dz = wp.z - pos.z, d = Math.hypot(dx, dz);
+          const lastWp = aw.idx >= aw.path.length - 1;
+          const reach = lastWp ? (aw.target ? Math.max(0.75, aw.target.r * 0.65) : 0.65) : 0.75;
+          if (d <= reach) {
+            if (!lastWp) {
+              aw.idx++;
+            } else {
+              const arrived = aw.target;
+              this.cancelAutoWalk(true);
+              if (arrived) {
+                if (arrived.face !== undefined) this.rot = arrived.face;
+                if (this.seek === arrived) this.seek = null;
+                game.sound.tick();
+                game.ui.toast(`✨ 已抵達「${arrived.title}」`);
+              }
+            }
+          } else {
+            tvx = (dx / d) * 6.2; tvz = (dz / d) * 6.2;
+            // 計算總剩餘距離更新底部狀態條
+            let rem = d;
+            for (let i = aw.idx + 1; i < aw.path.length; i++) rem += Math.hypot(aw.path[i].x - aw.path[i - 1].x, aw.path[i].z - aw.path[i - 1].z);
+            game.ui.refreshAutoWalk?.({ title: aw.title, dist: rem });
+            // 防卡點保險：若 1.2 秒沒前進，自動重算一次或平順抵達
+            const prog = Math.hypot(pos.x - aw.lastX, pos.z - aw.lastZ);
+            if (prog > 0.25) { aw.lastX = pos.x; aw.lastZ = pos.z; aw.stuckT = 0; }
+            else if ((aw.stuckT += dt) > 1.2) {
+              const tgt = aw.target || aw.dest;
+              if (tgt) { pos.x = tgt.x; pos.z = tgt.z; this.y = this.H(pos.x, pos.z); if (aw.target?.face !== undefined) this.rot = aw.target.face; }
+              this.cancelAutoWalk(true);
+              if (aw.target) game.ui.toast(`✨ 已抵達「${aw.target.title}」`);
+            }
+          }
+        }
+      }
+      const accel = (tvx || tvz) ? Math.min(1, dt * 13) : Math.min(1, dt * 16);
       this.vel.x += (tvx - this.vel.x) * accel; this.vel.z += (tvz - this.vel.z) * accel;
       const spd = Math.hypot(this.vel.x, this.vel.z);
       if (spd > 0.12) {
@@ -549,13 +713,27 @@ export class TempleScene {
           this.stepT = 0; game.sound.step(!!def.private);
           if (!game.mobile || Math.random() < 0.6) spawnFootstepPuff(this, pos.x, this.y, pos.z);
         }
-        for (const l of def.links || []) if (l.to !== this.level && inBox(pos.x, pos.z, l.box)) { this.level = l.to; break; }
+        for (const l of def.links || []) if (l.to !== this.level && inBox(pos.x, pos.z, l.box)) {
+          this.level = l.to;
+          if (this.autoWalk?.finalTarget && (this.autoWalk.finalTarget.level || 0) === this.level) { const ft = this.autoWalk.finalTarget; this.autoWalkTo(ft); }
+          break;
+        }
       } else { this.vel.x = this.vel.z = 0; this.lean += (0 - this.lean) * Math.min(1, dt * 10); }
       // 站點偵測（只看同一樓層）
       let best = null, bd = 1e9;
       for (const s of this.stations) { if (s.level !== this.level) continue; const d = Math.hypot(pos.x - s.x, pos.z - s.z); if (d < s.r && d < bd) { best = s; bd = d; } }
       this.setStation(best);
     } else { this.vel.x = this.vel.z = 0; this.lean *= 0.85; }
+    // 3D 自動尋路金光導引珠脈動與小地圖節流重繪
+    if (this.trail3D) {
+      for (const c of this.trail3D.children) {
+        if (c === this.trail3D.userData.ring) { const sc = 1 + 0.14 * Math.sin(this.t * 5); c.scale.set(sc, sc, 1); }
+        else if (c.userData.phase !== undefined) { c.position.y = this.H(c.position.x, c.position.z) + 0.24 + 0.08 * Math.sin(this.t * 4 + c.userData.phase); }
+      }
+    }
+    if (this.mode === 'walk' && game.ui.el.minimap && ((this._mmT = (this._mmT || 0) + dt) > 0.08)) {
+      this._mmT = 0; drawTempleMap(game.ui.el.minimap, this, { full: false });
+    }
     this.moving = moving;
     // 探索模式：持續行走時讓 HUD 微微淡出，留出最大視野欣賞建築與光影
     this.walkUiT = moving ? Math.min(1, (this.walkUiT || 0) + dt) : 0;
