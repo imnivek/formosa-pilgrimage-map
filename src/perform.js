@@ -7,56 +7,62 @@ const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 const dirOf = (r) => V(Math.sin(r), 0, Math.cos(r));
 const sideOf = (d) => V(d.z, 0, -d.x);
 
-// ───────── 高辨識度 3D 筊杯（凸面深朱紅漆木 vs 平面暖象牙原木，一秒分辨陰陽） ─────────
-let bweiWoodTex = null;
+// ───────── 真實飽滿新月形 3D 筊杯（一面圓拱深朱紅漆木、一面平坦暖象牙原木，一秒分辨陰陽） ─────────
+let bweiWoodTex = null, bweiDomeGeo = null, bweiFlatGeo = null;
 function getBweiWoodTex() {
   if (bweiWoodTex) return bweiWoodTex;
-  bweiWoodTex = canvasTex(256, 128, (g, w, h) => {
-    g.fillStyle = '#f3dfc0'; g.fillRect(0, 0, w, h);
-    g.strokeStyle = 'rgba(155, 108, 62, 0.25)'; g.lineWidth = 2;
-    for (let y = 10; y < h; y += 12) {
-      g.beginPath(); g.moveTo(0, y); g.bezierCurveTo(w * 0.35, y - 5, w * 0.65, y + 5, w, y); g.stroke();
+  bweiWoodTex = canvasTex(256, 256, (g, w, h) => {
+    g.fillStyle = '#f4e0bc'; g.fillRect(0, 0, w, h);
+    g.strokeStyle = 'rgba(155, 108, 62, 0.24)'; g.lineWidth = 2.5;
+    for (let y = 12; y < h; y += 14) {
+      g.beginPath(); g.moveTo(0, y); g.bezierCurveTo(w * 0.35, y - 6, w * 0.65, y + 6, w, y); g.stroke();
     }
-    // 內緣一圈清晰的朱紅漆框，強調這是平坦內面（陽面）
-    g.strokeStyle = '#9c1c14'; g.lineWidth = 10;
-    g.strokeRect(5, 5, w - 10, h - 10);
+    // 外緣一圈細緻朱紅漆邊，勾勒出平坦原木內面
+    g.strokeStyle = '#9c1c14'; g.lineWidth = 14;
+    g.beginPath(); g.arc(w / 2, h / 2, w / 2 - 4, 0, Math.PI * 2); g.stroke();
   });
   return bweiWoodTex;
 }
 
-function buildClearBwei(scale = 1.35) {
+function getBweiGeos() {
+  if (bweiDomeGeo && bweiFlatGeo) return [bweiDomeGeo, bweiFlatGeo];
+  const L = 0.13, W = 0.056, H = 0.054;
+  const bendZ = (x) => 0.052 * (x * x - 0.5);
+
+  // 1) 飽滿圓拱凸面（上半球頂點雕塑成新月彎月弧形，y >= 0）
+  bweiDomeGeo = new THREE.SphereGeometry(1, 28, 16, 0, Math.PI * 2, 0, Math.PI / 2);
+  const dp = bweiDomeGeo.attributes.position;
+  for (let i = 0; i < dp.count; i++) {
+    const x = dp.getX(i), y = dp.getY(i), z = dp.getZ(i);
+    dp.setXYZ(i, x * L, y * H, z * W + bendZ(x));
+  }
+  dp.needsUpdate = true;
+  bweiDomeGeo.computeVertexNormals();
+
+  // 2) 完全平坦的原木內面（與凸面底部邊緣 100% 吻合，法線朝 -Y；翻轉 π 後朝 +Y 向上）
+  bweiFlatGeo = new THREE.CircleGeometry(1, 28);
+  bweiFlatGeo.rotateX(Math.PI / 2);
+  const fp = bweiFlatGeo.attributes.position, fu = bweiFlatGeo.attributes.uv;
+  for (let i = 0; i < fp.count; i++) {
+    const x = fp.getX(i), z = fp.getZ(i);
+    fp.setXYZ(i, x * L, 0, z * W + bendZ(x));
+    fu.setXY(i, (x + 1) * 0.5, (z + 1) * 0.5);
+  }
+  fp.needsUpdate = true; fu.needsUpdate = true;
+  bweiFlatGeo.computeVertexNormals();
+  return [bweiDomeGeo, bweiFlatGeo];
+}
+
+function buildClearBwei(scale = 1.25) {
+  const [domeGeo, flatGeo] = getBweiGeos();
   const g = new THREE.Group();
-  // 月牙彎月形狀（2D Shape，中心在原點，長約 0.22m、寬約 0.085m）
-  const sh = new THREE.Shape();
-  sh.moveTo(-0.11, -0.01);
-  sh.quadraticCurveTo(0, 0.068, 0.11, -0.01);
-  sh.quadraticCurveTo(0, 0.015, -0.11, -0.01);
-
-  // 1) 平面（陽面）：朝 -Y（未翻轉時平放貼地，flat=true 翻轉 π 後朝 +Y 向上！）
-  const flatGeo = new THREE.ShapeGeometry(sh, 18);
-  flatGeo.rotateX(Math.PI / 2); // 法線朝 -Y
-  const flatMat = new THREE.MeshStandardMaterial({
-    map: getBweiWoodTex(), color: 0xf7e7cc, roughness: 0.9, metalness: 0.0,
-    side: THREE.DoubleSide,
-  });
-  const flatMesh = new THREE.Mesh(flatGeo, flatMat);
-  flatMesh.position.y = -0.002;
-  g.add(flatMesh);
-
-  // 2) 凸面（陰面）：明顯拱起的深朱紅漆木半圓弧，朝 +Y（flat=false 時拱背朝上！）
-  const domeGeo = new THREE.ExtrudeGeometry(sh, {
-    depth: 0.022, bevelEnabled: true, bevelThickness: 0.028, bevelSize: 0.014, bevelSegments: 6, curveSegments: 18,
-  });
-  domeGeo.rotateX(-Math.PI / 2);
-  const redMat = new THREE.MeshStandardMaterial({
-    color: 0x991912, roughness: 0.38, metalness: 0.04,
-  });
+  const redMat = new THREE.MeshStandardMaterial({ color: 0xa11b13, roughness: 0.36, metalness: 0.04 });
+  const flatMat = new THREE.MeshStandardMaterial({ map: getBweiWoodTex(), color: 0xf7e7cc, roughness: 0.92, metalness: 0.0, side: THREE.DoubleSide });
   const domeMesh = new THREE.Mesh(domeGeo, redMat);
-  domeMesh.position.y = 0.002;
-  g.add(domeMesh);
-
-  // 稍微偏移中心讓旋轉軸在幾何重心上
-  g.children.forEach((m) => { m.position.z += 0.018; m.castShadow = true; m.receiveShadow = true; m.userData.keep = true; });
+  const flatMesh = new THREE.Mesh(flatGeo, flatMat);
+  domeMesh.castShadow = domeMesh.receiveShadow = true; domeMesh.userData.keep = true;
+  flatMesh.castShadow = flatMesh.receiveShadow = true; flatMesh.userData.keep = true;
+  g.add(domeMesh, flatMesh);
   g.scale.setScalar(scale);
   return g;
 }
