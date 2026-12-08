@@ -20,6 +20,7 @@ export class UI {
     const tap = (id, fn) => { $(id).onclick = () => { game.sound.tick(); fn(); }; };
     tap('btn-me', () => game.openPassport()); tap('btn-list', () => game.openTempleList());
     tap('btn-mood', () => game.scene?.cycleMood?.());
+    tap('btn-lantern', () => game.scene?.toggleLantern?.());
     tap('btn-dex', () => game.world.openPantheon(game)); tap('btn-cal', () => game.world.openCalendar(game, game.world.soon(game).length > 0)); tap('btn-menu', () => game.world.openHub(game));
     $('btn-emote').onclick = () => this.el.emotes.classList.toggle('hidden');
     for (const e of EMOTES) this.el.emotes.append(h('button', { on: { click: () => { game.scene?.emote?.(e); this.el.emotes.classList.add('hidden'); } } }, e));
@@ -31,6 +32,11 @@ export class UI {
     const b = $('btn-mood'); if (!b || !m) return;
     b.querySelector('.m-ic').textContent = m.icon;
     b.querySelector('.m-lb').textContent = m.label;
+  }
+  refreshLantern(on) {
+    const b = $('btn-lantern'); if (!b) return;
+    b.classList.toggle('lit', !!on);
+    b.querySelector('.m-lb').textContent = on ? '收燈' : '提燈';
   }
   // 神明曆的紅點：追蹤的神明或宮廟七天內有日子
   badge() { const n = this.game.world?.soon(this.game).length || 0, b = $('cal-badge'); b.textContent = n; b.classList.toggle('hidden', !n); }

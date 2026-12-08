@@ -3,6 +3,7 @@ import { h } from './ui.js';
 import { LOTS, LAMPS, WISHES, TEMPLES, LOOKS } from './data.js';
 import { outfits } from './models.js';
 import { LOT_TOPICS, LOT_READINGS } from './deities.js';
+import { OFFERINGS } from './offerings.js';
 import * as world from './world.js';
 
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -14,27 +15,85 @@ export const BWEI = {
   xiao: { name: '笑筊', desc: '兩平面朝上：神明微笑，問題不夠清楚或時機未到，可再請示一次。' },
   yin: { name: '陰筊', desc: '兩凸面朝上：神明不同意，或請再多想一想。' },
 };
-function showLot(g, temple, n) {
-  const lot = LOTS[n % LOTS.length]; g.sound.chime();
-  g.profile.lots.unshift({ n, level: lot.level, title: lot.title, temple: temple.id, ts: Date.now() }); g.profile.lots.length = Math.min(30, g.profile.lots.length); g.addMerit(5, false);
-  g.ui.modal({ title: '求得靈籤', body: h('div', {},
-    h('div', { class: 'lot' }, h('div', { class: 'no' }, `${temple.name}｜第 ${n} 籤`), h('div', { class: 'lv' }, lot.level), h('h3', {}, lot.title), h('p', { class: 'poem' }, lot.poem), h('p', { class: 'adv' }, '解曰：' + lot.advice)),
-    h('p', { class: 'note' }, '※ 示範籤詩為原創示意文字，非廟方正式籤文；正式上線需取得廟方授權的籤詩與解籤內容。')),
-  actions: [{ label: '🔍 解籤', fn: () => { setTimeout(() => openReading(g, { n, level: lot.level, title: lot.title, temple: temple.id }), 40); } }, { label: '感謝指引', primary: true }] });
+const LUCK_SCORE = { 上上籤: [96, 92, 95, 90], 上籤: [86, 82, 85, 80], 中吉: [76, 74, 78, 72], 中平: [64, 66, 70, 62], 下籤: [48, 52, 60, 45] };
+function luckMeters(level) {
+  const sc = LUCK_SCORE[level] || [75, 75, 78, 72];
+  const labs = [['💼 事業', sc[0]], ['❤️ 感情', sc[1]], ['🌿 健康', sc[2]], ['💰 財運', sc[3]]];
+  return h('div', { class: 'luck-bars' }, labs.map(([l, v]) => h('div', { class: 'lb-row' }, h('span', {}, l), h('div', { class: 'lb-track' }, h('i', { style: `width:${v}%` })), h('b', {}, `${v}`))));
 }
-// 解籤：選一件想問的事，看這支籤在那件事上的提醒（籤詩紀錄裡也能再翻出來看）
+function showLot(g, temple, n) {
+  const lot = LOTS[n % LOTS.length]; g.sound.chime(); g.sound.bless?.();
+  g.profile.lots.unshift({ n, level: lot.level, title: lot.title, temple: temple.id, ts: Date.now() }); g.profile.lots.length = Math.min(30, g.profile.lots.length); g.addMerit(5, false);
+  const lines = lot.poem.split(/[，。！？\n]/).filter(Boolean);
+  g.ui.modal({ title: '求得靈籤', wide: true, body: h('div', {},
+    h('div', { class: 'scroll-wrap' },
+      h('div', { class: 'scroll-rod' }),
+      h('div', { class: 'scroll-paper' },
+        h('div', { class: 'scroll-head' },
+          h('span', { class: 'sc-no' }, `${temple.name}・第 ${n} 籤`),
+          h('span', { class: 'scroll-seal' }, lot.level),
+        ),
+        h('h3', { class: 'sc-title' }, lot.title),
+        h('div', { class: 'sc-poem' }, lines.map((ln) => h('span', {}, ln))),
+        h('div', { class: 'sc-adv' }, h('b', {}, '【神明解曰】'), h('span', {}, lot.advice)),
+        luckMeters(lot.level),
+      ),
+      h('div', { class: 'scroll-rod' }),
+    ),
+    h('p', { class: 'note' }, '※ 示範籤詩為原創示意文字，非廟方正式籤文；正式上線將串接各宮廟授權籤詩。')),
+  actions: [{ label: '🏮 找廟公解籤', primary: true, fn: () => { setTimeout(() => openReading(g, { n, level: lot.level, title: lot.title, temple: temple.id }), 40); } }, { label: '收進護照' }] });
+}
+// 視覺化解籤：立體籤詩卡＋廟公伯對話指引＋圖像化主題運勢格
 export function openReading(g, rec) {
   const lot = LOTS.find((l) => l.title === rec.title) || LOTS[rec.n % LOTS.length], table = LOT_READINGS[rec.level] || {};
-  const out = h('div', { class: 'reading' }, h('p', { class: 'lead' }, '想問哪一方面？選一項。')), chips = h('div', { class: 'chips' });
-  chips.append(...LOT_TOPICS.map((t) => h('button', { class: 'pill', on: { click: (e) => {
-    g.sound.tick(); chips.querySelectorAll('.pill').forEach((c) => c.classList.toggle('on', c === e.currentTarget));
-    out.replaceChildren(h('h4', {}, `${t.icon} ${t.name}`), h('p', { class: 'dex-text' }, table[t.id] || '這支籤在這件事上沒有特別的提醒，照平常心去做就好。'));
+  const bubble = h('div', { class: 'keeper-talk' },
+    h('div', { class: 'kt-ava' }, '👴'),
+    h('div', { class: 'kt-bub' }, h('b', {}, '廟公伯為你解籤'), h('p', {}, '來來來，點下面你最掛心的一件事，阿伯幫你看看這支籤給你的提點！')),
+  );
+  const grid = h('div', { class: 'topic-grid' }, LOT_TOPICS.map((t) => h('button', { class: 'topic-card', on: { click: (e) => {
+    g.sound.tick(); grid.querySelectorAll('.topic-card').forEach((c) => c.classList.toggle('on', c === e.currentTarget));
+    bubble.querySelector('b').textContent = `廟公伯看「${t.icon} ${t.name}」`;
+    bubble.querySelector('p').textContent = table[t.id] || '這支籤在這件事上沒有特別的波折，照著平常心踏實去做就好。';
     world.rite(g, 'reading');
-  } } }, `${t.icon} ${t.name}`)));
-  g.ui.modal({ title: `解籤｜第 ${rec.n} 籤`, lead: `${rec.level}・${rec.title}`, wide: true,
-    body: h('div', {}, h('div', { class: 'lot small' }, h('p', { class: 'poem' }, lot.poem), h('p', { class: 'adv' }, '解曰：' + lot.advice)), chips, out,
-      h('p', { class: 'note' }, '※ 示範解籤是依籤的等第寫的原創通則文字，不是廟方解籤人員的解說，僅供參考。籤詩是提醒，路還是自己走。')),
-    actions: [{ label: '知道了', primary: true }] });
+  } } }, h('span', { class: 'tc-ic' }, t.icon), h('b', {}, t.name))));
+  g.ui.modal({ title: `視覺解籤｜第 ${rec.n} 籤`, lead: `${rec.level}・${rec.title}`, wide: true,
+    body: h('div', {},
+      h('div', { class: 'scroll-paper mini' },
+        h('div', { class: 'scroll-head' }, h('span', { class: 'sc-no' }, `第 ${rec.n} 籤・${rec.title}`), h('span', { class: 'scroll-seal sm' }, rec.level)),
+        h('p', { class: 'poem' }, lot.poem),
+        h('p', { class: 'adv' }, '解曰：' + lot.advice),
+      ),
+      bubble,
+      grid,
+      h('p', { class: 'note' }, '※ 示範解籤為原創通則指引，籤詩是提醒與陪伴，路還是自己踏實走。')),
+    actions: [{ label: '謝謝廟公伯', primary: true }] });
+}
+
+// 古蹟細節特寫賞析卡（含向量建築插畫＋趣味互動小考）
+export function openHeritage(g, s, { got, total, svg, onClose }) {
+  const artBox = h('div', { class: 'h-art' }); artBox.innerHTML = svg;
+  const qz = s.quiz;
+  const qOut = h('div', { class: 'h-qres hidden' });
+  const qBox = qz ? h('div', { class: 'h-quiz' },
+    h('div', { class: 'hq-tag' }, '🎯 趣味冷知識小考（答對功德 +15）'),
+    h('p', { class: 'hq-q' }, qz.q),
+    h('div', { class: 'hq-opts' }, qz.opts.map((opt, idx) => h('button', { class: 'btn', on: { click: (e) => {
+      if (qBox.classList.contains('done')) return;
+      const ok = idx === qz.ans;
+      if (ok) { qBox.classList.add('done'); e.currentTarget.classList.add('primary'); g.sound.chime(); g.addMerit(15, false); qOut.textContent = '✨ ' + qz.ok; }
+      else { g.sound.tick(); e.currentTarget.disabled = true; qOut.textContent = '再猜猜看喔！答案藏在上面的介紹裡～'; }
+      qOut.classList.remove('hidden');
+    } } }, opt))),
+    qOut,
+  ) : null;
+  g.ui.modal({ title: `${s.icon || '🏛️'} ${s.title}`, lead: `${s.sub}｜龍山寺古蹟探索 ${got}/${total}`, wide: true, onClose,
+    body: h('div', { class: 'h-card' },
+      artBox,
+      h('p', { class: 'dex-intro' }, s.story),
+      h('div', { class: 'h-fact' }, h('b', {}, '💡 建築小秘密'), h('p', {}, s.fact)),
+      qBox,
+    ),
+    actions: [{ label: '收進記憶・繼續逛廟', primary: true }] });
 }
 
 // ───────── 參拜面板 ─────────
@@ -91,7 +150,34 @@ export function openWorship(g, s, api) {
   const toss = async () => { say('筊杯擲出……'); const k = await api.bwei(); say(h('b', {}, BWEI[k].name + '　'), BWEI[k].desc); return k; };
   const chips = h('div', { class: 'w-wish' }, h('span', { class: 'lab' }, '祈求'), WISHES.map((w) => h('button', { class: 'cp', on: { click: (e) => { wish = wish === w ? '' : w; chips.querySelectorAll('.cp').forEach((c) => c.classList.toggle('on', c === e.currentTarget && !!wish)); say(wish ? `心中默禱：祈求${wish}` : '合十，在心裡報上姓名，說出想說的話'); g.sound.tick(); } } }, w)));
   const close = () => { if (busy) return; clearTimeout(blessTimer); el.classList.add('hidden'); el.replaceChildren(); el.className = 'worship hidden'; document.body.classList.remove('worshiping'); g.input.enabled = true; api.close(); };
-  const extra = [talkBtn];
+  const openOfferPicker = () => {
+    if (busy || !api.offer) return;
+    g.sound.tick();
+    const dk = api.deityKey || s.id;
+    const m = g.ui.modal({ title: `獻供品給 ${s.title}`, lead: '挑選一份供品，親手捧起並擺上 3D 供桌：', wide: true,
+      body: h('div', { class: 'offer-grid' }, OFFERINGS.map((it) => {
+        const fav = it.likes.includes(dk) || it.likes.includes(s.id);
+        return h('button', { class: 'offer-card' + (fav ? ' fav' : ''), on: { click: () => {
+          m.close();
+          lock(async () => {
+            say(`雙手捧起「${it.name}」虔誠敬獻……`);
+            const res = await api.offer(it);
+            say(res.liked ? `✨ ${s.title}特別喜歡${it.name}！（功德 +15）` : `已將${it.name}擺上供桌（功德 +8）`);
+            g.ui.refreshMe(); g.save();
+            showBlessing({ speaker: res.speaker, text: res.text });
+          });
+        } } },
+          fav ? h('span', { class: 'of-fav' }, '✨ 神明最喜') : null,
+          h('span', { class: 'of-ic' }, it.icon),
+          h('b', {}, it.name),
+          h('span', { class: 'of-tag' }, it.tag),
+          h('small', {}, it.desc),
+        );
+      })),
+      actions: [{ label: '先等等' }] });
+  };
+  const offerBtn = api.offer ? h('button', { class: 'btn', on: { click: openOfferPicker } }, '🍊 獻供品') : null;
+  const extra = [offerBtn, talkBtn].filter(Boolean);
   if (s.extras?.includes('bwei')) extra.push(h('button', { class: 'btn', on: { click: () => lock(toss) } }, '🌙 擲筊'));
   if (s.extras?.includes('lot')) extra.push(h('button', { class: 'btn', on: { click: () => lock(async () => {
     say('在心中默念姓名、生日、住址，以及想請示的一件事……');

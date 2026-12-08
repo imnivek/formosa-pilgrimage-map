@@ -21,6 +21,7 @@ import { openPractice } from '../practice.js';
 import * as world from '../world.js';
 import { MOODS, MOOD_ORDER, defaultMood, createSkyDome, createMotes, createSunbeam, createIncenseSmoke, spawnBlessingAura, spawnPrayerOrb, spawnFootstepPuff } from '../atmosphere.js';
 import { deityBlessing } from '../blessings.js';
+import { buildOffering3D, buildHandheldLantern, heritageSVG, LONGSHAN_HERITAGE } from '../offerings.js';
 
 // 表情對應的身體動作（自己與其他信眾共用）
 const EMOTE_ACT = { '👋': 'wave', '👏': 'clap', '🎉': 'cheer', '😊': 'nod', '感恩': 'nod' };
@@ -199,11 +200,23 @@ export class TempleScene {
     for (const b of this.sunbeams) b.uniforms.uOpacity.value += (b.baseOp * (m.rayOp / 0.22) - b.uniforms.uOpacity.value) * k;
   }
   exit() {
-    this.introEnd?.(); this.seek = null;
+    this.introEnd?.(); this.seek = null; document.body.classList.remove('walking');
+    if (this.handLantern) { this.handLantern.parent?.remove(this.handLantern); this.handLantern = null; this.game.ui.refreshLantern?.(false); }
     this.offs.forEach((f) => f()); this.offs = []; this.clearRemotes();
     this.timers = []; this.tickers.clear(); perform.clear(this); this.me.release();
     this.game.labels.clear(); this.game.ui.showStation(null); this.game.ui.guide(''); this.game.input.onAction = null; this.game.labelsHidden = false;
     bend.value = 0;
+  }
+  toggleLantern() {
+    if (this.handLantern) {
+      this.handLantern.parent?.remove(this.handLantern); this.handLantern = null;
+      this.game.ui.refreshLantern?.(false); this.game.ui.toast('🏮 已收起手提祈福燈籠');
+    } else {
+      this.handLantern = buildHandheldLantern();
+      this.me.hold('R', this.handLantern, 0.04, -0.04, 0.06);
+      this.game.ui.refreshLantern?.(true); this.game.sound.chime();
+      this.game.ui.toast('🏮 提上祈福燈籠！切換「暮霞」或「夜參」更有氛圍');
+    }
   }
   hud() { this.game.ui.hud({ place: this.temple.name, people: this.remotes.size + 1, online: this.game.net.online, solo: !!this.def.private }); }
 
@@ -282,6 +295,7 @@ export class TempleScene {
       case 'lamp': return [{ label: '🪔 點燈祈福', primary: true, fn: () => act.openLamp(g, this.temple, () => { this.complete(s.id); world.rite(g, 'lamp'); this.busy(s, () => perform.offer(this, 'lotus_lamp')); }) }, { label: '看看燈牆', fn: () => act.openLampWall(g, this.temple) }];
       case 'chant': return [{ label: '📿 念佛', primary: true, fn: () => this.startPractice(s, 'count') }, { label: '📖 誦心經', fn: () => this.startPractice(s, 'sutra') }, { label: '🧘 靜坐', fn: () => this.startPractice(s, 'sit') }];
       case 'exit': return [{ label: s.btn || '🗺️ 回到寶島地圖', primary: true, fn: () => { if (!this.def.private) world.rite(g, 'exit'); g.toMap(); } }];   // 按鈕文字用 btn；s.label 是引擎掛上去的浮動標籤物件
+      case 'heritage': return [{ label: `${s.icon || '🔍'} 賞析古蹟細節`, primary: true, fn: () => this.inspectHeritage(s) }];
       case 'npc': return [{ label: '💬 交談', primary: true, fn: () => { const n = this.npcs.find((x) => x.id === s.npc.id); g.sound.tick(); if (n.ch.has('nod')) n.ch.play('nod'); act.openTalk(g, n.name, n.lines[n.line % n.lines.length], () => { n.line++; if (n.rite) world.rite(g, n.rite); }); } }];
       case 'auto': return [];
     }
@@ -422,6 +436,18 @@ export class TempleScene {
         return deityBlessing(deityKey, s.title, wish, customText);
       },
       blessingFor: (wish = '', customText = '') => deityBlessing(deityKey, s.title, wish, customText),
+      offer: async (item) => {
+        const mesh = buildOffering3D(item.id);
+        await perform.placeOffering(this, mesh, s);
+        const liked = item.likes.includes(deityKey) || item.likes.includes(s.id);
+        g.addMerit(liked ? 15 : 8, false);
+        if (liked) {
+          s.statue?.userData.deity?.bless(); g.fx?.pulseBlessing?.();
+          spawnBlessingAura(this, shrineCenter(), 1.35); g.sound.bless();
+        }
+        return { liked, speaker: s.title, text: liked ? item.delight : `已將${item.name}虔誠擺上供桌，願這份心意為你帶來平安順遂。` };
+      },
+      deityKey,
       kneel: (on) => new Promise((res) => m.kneel(on, res)),
       bwei: () => { say('throw'); this.after(4.5, () => world.rite(g, 'bwei')); return perform.throwBwei(this); },
       lot: () => { this.after(6, () => world.rite(g, 'lot')); return perform.shakeLot(this); },
@@ -431,6 +457,18 @@ export class TempleScene {
         if (m.stance === 'kneel') m.kneel(false, done); else done();
       },
     });
+  }
+
+  // 古蹟細節特寫賞析：鏡頭推近建築國寶、柔焦背景並打開視覺化知識小考卡
+  inspectHeritage(s) {
+    const g = this.game, p = g.profile; p.heritage ||= {};
+    const first = !p.heritage[s.id];
+    if (first) { p.heritage[s.id] = Date.now(); g.addMerit(10, false); g.save(); }
+    g.sound.qing();
+    if (s.cam) this.focus = { p: new THREE.Vector3(...s.cam.p), pp: new THREE.Vector3(...s.cam.p), t: new THREE.Vector3(...s.cam.t), tp: new THREE.Vector3(...s.cam.t), fov: s.cam.fov || 38, range: 4.5 };
+    g.labelsHidden = true;
+    const got = Object.keys(p.heritage).length, total = LONGSHAN_HERITAGE.length;
+    act.openHeritage(g, s, { got, total, svg: heritageSVG(s.art), onClose: () => { this.focus = null; g.labelsHidden = false; } });
   }
 
   // 修行：在蒲團上盤坐，敲木魚念佛、誦經、靜坐（功課由 practice.js 自動記錄）
@@ -519,6 +557,15 @@ export class TempleScene {
       this.setStation(best);
     } else { this.vel.x = this.vel.z = 0; this.lean *= 0.85; }
     this.moving = moving;
+    // 探索模式：持續行走時讓 HUD 微微淡出，留出最大視野欣賞建築與光影
+    this.walkUiT = moving ? Math.min(1, (this.walkUiT || 0) + dt) : 0;
+    document.body.classList.toggle('walking', this.mode === 'walk' && this.walkUiT > 0.45);
+    if (this.handLantern) {
+      const hang = this.handLantern.userData.hang, spd = Math.hypot(this.vel.x, this.vel.z);
+      hang.rotation.x = Math.sin(this.t * (moving ? 6.5 : 2.1)) * (moving ? 0.18 : 0.04) + (moving ? 0.14 : 0);
+      hang.rotation.z = Math.cos(this.t * (moving ? 5.2 : 1.7)) * (moving ? 0.12 : 0.03) - this.lean * 0.6;
+      this.handLantern.userData.light.intensity = (3.8 + 0.45 * Math.sin(this.t * 4.2)) * (spd > 0.2 ? 1.05 : 1);
+    }
     // 站著發呆久了會換個小動作（左右張望、伸伸手），不會一直是同一個呼吸循環
     if (this.mode === 'walk' && !moving && !this.praying) { if ((this.idleT = (this.idleT || 0) + dt) > (this.idleN ||= 8)) { this.idleT = 0; this.idleN = 9 + Math.random() * 8; if (this.me.has('idle2')) { this.me.play('idle2', { fade: 0.3 }); this.loose = true; } } } else this.idleT = 0;
     if (moving && this.loose) { this.loose = false; this.me.release(); }   // 一動起來就收掉發呆或打招呼的動作，改播走路
