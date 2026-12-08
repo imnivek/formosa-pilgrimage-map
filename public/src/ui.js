@@ -19,6 +19,7 @@ export class UI {
     this.el = { hud: $('hud'), card: $('card'), guide: $('guide'), trip: $('trip'), toasts: $('toasts'), modal: $('modal'), emotes: $('emotes'), minimap: $('minimap'), autowalk: $('autowalk-pill') };
     const tap = (id, fn) => { const el = $(id); if (el) el.onclick = () => { game.sound.tick(); fn(); }; };
     tap('btn-me', () => game.openPassport()); tap('btn-list', () => game.openTempleList());
+    tap('btn-audio', () => game.openSoundscape?.());
     tap('btn-mood', () => game.scene?.cycleMood?.());
     tap('btn-lantern', () => game.scene?.toggleLantern?.());
     tap('minimap-wrap', () => game.scene?.openMap?.());
@@ -45,6 +46,15 @@ export class UI {
     const b = $('btn-lantern'); if (!b) return;
     b.classList.toggle('lit', !!on);
     b.querySelector('.m-lb').textContent = on ? '收燈' : '提燈';
+  }
+  refreshAudio(mode, chantId) {
+    const b = $('btn-audio'); if (!b) return;
+    const ic = { auto: '🎵', temple: '⛩️', home: '🍵', practice: '🧘', rain: '🌧️', stream: '🌊', bowl: '🔔', mute: '🔇' };
+    const lb = { auto: '音景', temple: '絲竹', home: '古琴', practice: '禪音', rain: '雨聲', stream: '溪水', bowl: '頌缽', mute: '靜音' };
+    const active = (mode && mode !== 'auto' && mode !== 'mute') || (chantId && chantId !== 'off');
+    b.classList.toggle('lit', !!active);
+    b.querySelector('.m-ic').textContent = chantId && chantId !== 'off' ? '📿' : (ic[mode] || '🎵');
+    b.querySelector('.m-lb').textContent = chantId && chantId !== 'off' ? '梵音' : (lb[mode] || '音景');
   }
   // 神明曆的紅點：追蹤的神明或宮廟七天內有日子
   badge() { const n = this.game.world?.soon(this.game).length || 0, b = $('cal-badge'); b.textContent = n; b.classList.toggle('hidden', !n); }

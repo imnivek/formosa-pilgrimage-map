@@ -188,37 +188,123 @@ export function drawTempleMap(canvas, sc, opts = {}) {
   const mz = (z) => oz + z * scale;
   const toWorld = (px, py) => ({ x: (px - ox) / scale, z: (py - oz) / scale });
 
-  // 背景宣紙庭院底色
-  ctx.fillStyle = full ? '#f7ecd6' : '#f4e6c8';
+  // 背景宣紙庭院漸層＋石板格紋
+  const bg = ctx.createLinearGradient(0, 0, cw, ch);
+  bg.addColorStop(0, full ? '#fbf2df' : '#f7ebd1');
+  bg.addColorStop(1, full ? '#efe0bf' : '#ecdaae');
+  ctx.fillStyle = bg;
   ctx.fillRect(0, 0, cw, ch);
 
-  // 廟宇外框地面
-  ctx.fillStyle = '#efe0be';
-  ctx.strokeStyle = 'rgba(138, 90, 54, 0.35)';
-  ctx.lineWidth = 1.5;
-  ctx.fillRect(mx(bx0), mz(bz0), bw * scale, bd * scale);
-  ctx.strokeRect(mx(bx0), mz(bz0), bw * scale, bd * scale);
+  // 廟宇外框石板庭院
+  const gx0 = mx(bx0), gz0 = mz(bz0), gw = bw * scale, gh = bd * scale;
+  ctx.fillStyle = '#f3e5c6';
+  ctx.fillRect(gx0, gz0, gw, gh);
+  if (full) {
+    ctx.strokeStyle = 'rgba(155, 118, 72, 0.14)';
+    ctx.lineWidth = 0.8;
+    const stepG = Math.max(18, 6 * scale);
+    ctx.beginPath();
+    for (let x = gx0 + stepG; x < gx0 + gw; x += stepG) { ctx.moveTo(x, gz0); ctx.lineTo(x, gz0 + gh); }
+    for (let y = gz0 + stepG; y < gz0 + gh; y += stepG) { ctx.moveTo(gx0, y); ctx.lineTo(gx0 + gw, y); }
+    ctx.stroke();
+  }
+  ctx.strokeStyle = 'rgba(138, 90, 54, 0.42)';
+  ctx.lineWidth = 1.6;
+  ctx.strokeRect(gx0, gz0, gw, gh);
 
-  // 建築牆體／殿堂陰影（從碰撞框自動生成精準平面圖）
-  for (const b of sc.def.boxes || []) {
-    const lv = b[4] ?? 0;
-    if (lv !== '*' && lv !== sc.level) continue;
-    const x0 = mx(b[0]), z0 = mz(b[2]), rw = Math.max(1.5, (b[1] - b[0]) * scale), rh = Math.max(1.5, (b[3] - b[2]) * scale);
-    // 過大的水域或裝飾以暖棕／朱紅區分
-    const isWater = (b[1] - b[0] > 7 && b[3] - b[2] > 6 && b[2] > 36);
-    ctx.fillStyle = isWater ? 'rgba(90, 168, 178, 0.42)' : 'rgba(138, 62, 42, 0.32)';
-    ctx.fillRect(x0, z0, rw, rh);
-    if (full && !isWater && rw > 4 && rh > 4) {
-      ctx.strokeStyle = 'rgba(122, 46, 30, 0.35)';
-      ctx.lineWidth = 0.8;
-      ctx.strokeRect(x0, z0, rw, rh);
+  // 手繪感殿堂屋頂與水域裝飾（龍山寺專屬繪製朱金屋瓦、月台、淨心瀑布、水池與護龍）
+  const drawRoof = (x0, x1, z0, z1, label = '', gold = false) => {
+    const rx = mx(x0), rz = mz(z0), rw = (x1 - x0) * scale, rh = (z1 - z0) * scale;
+    ctx.save();
+    ctx.shadowColor = 'rgba(74, 44, 26, 0.22)'; ctx.shadowBlur = full ? 6 : 3; ctx.shadowOffsetY = full ? 3 : 1.5;
+    const rg = ctx.createLinearGradient(rx, rz, rx, rz + rh);
+    rg.addColorStop(0, gold ? '#cf4b2a' : '#b83c26');
+    rg.addColorStop(0.5, gold ? '#e06b34' : '#c94c2e');
+    rg.addColorStop(1, gold ? '#a82d1c' : '#96271a');
+    ctx.fillStyle = rg;
+    ctx.beginPath(); ctx.roundRect(rx, rz, rw, rh, full ? 5 : 2.5); ctx.fill();
+    ctx.restore();
+    // 燕尾金色屋脊線
+    ctx.strokeStyle = '#f3c652'; ctx.lineWidth = full ? 1.8 : 1;
+    ctx.beginPath(); ctx.moveTo(rx + 3, rz + rh * 0.5); ctx.lineTo(rx + rw - 3, rz + rh * 0.5); ctx.stroke();
+    ctx.strokeStyle = 'rgba(255, 232, 168, 0.55)'; ctx.lineWidth = 0.8;
+    ctx.strokeRect(rx + 0.5, rz + 0.5, rw - 1, rh - 1);
+    if (full && label) {
+      ctx.font = '700 10.5px "PingFang TC","Noto Sans TC",sans-serif';
+      ctx.fillStyle = 'rgba(255, 248, 234, 0.88)';
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText(label, rx + rw * 0.5, rz + rh * 0.5);
+    }
+  };
+  const drawPool = (x0, x1, z0, z1, label = '') => {
+    const rx = mx(x0), rz = mz(z0), rw = (x1 - x0) * scale, rh = (z1 - z0) * scale;
+    const pg = ctx.createLinearGradient(rx, rz, rx + rw, rz + rh);
+    pg.addColorStop(0, '#5fb8c9'); pg.addColorStop(1, '#3e92a8');
+    ctx.fillStyle = pg;
+    ctx.beginPath(); ctx.roundRect(rx, rz, rw, rh, full ? 8 : 4); ctx.fill();
+    ctx.strokeStyle = '#d9c69e'; ctx.lineWidth = full ? 2 : 1; ctx.stroke();
+    // 細緻水波紋
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.48)'; ctx.lineWidth = 1;
+    for (let i = 0; i < 3; i++) {
+      ctx.beginPath();
+      ctx.arc(rx + rw * (0.3 + i * 0.2), rz + rh * (0.35 + (i % 2) * 0.3), Math.max(2, Math.min(rw, rh) * 0.14), 0.2, 2.2);
+      ctx.stroke();
+    }
+    if (full && label) {
+      ctx.font = '700 10px "PingFang TC",sans-serif'; ctx.fillStyle = '#fff';
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText(label, rx + rw * 0.5, rz + rh * 0.5);
+    }
+  };
+
+  if (sc.def.id === 'longshan' && sc.level === 0) {
+    // 兩座景觀水池
+    drawPool(18.7, 24.1, 39.4, 53.4, '淨心瀑布');
+    drawPool(-38.0, -24.4, 40.2, 52.8, '西側水池');
+    // 正殿台基與月台
+    ctx.fillStyle = '#e5d4b0'; ctx.strokeStyle = '#bfa67a'; ctx.lineWidth = 1;
+    ctx.fillRect(mx(-10.6), mz(-9.1), 21.2 * scale, 18.2 * scale);
+    ctx.fillRect(mx(-5.6), mz(9.0), 11.2 * scale, 6.2 * scale);
+    // 各殿堂屋頂（回字形三進四合院）
+    drawRoof(-6.8, 6.8, 53.6, 55.6, '山門', false);
+    drawRoof(-20.0, -8.4, 25.8, 36.4, '虎門廳', false);
+    drawRoof(8.4, 20.0, 25.8, 36.4, '龍門廳', false);
+    drawRoof(-8.2, 8.2, 25.4, 36.8, '三川殿', true);
+    drawRoof(-9.4, 9.4, -7.8, 7.8, '圓通寶殿', true);
+    drawRoof(-20.2, -15.6, -15.5, 22.8, '西護龍', false);
+    drawRoof(15.6, 20.2, -15.5, 22.8, '東護龍', false);
+    drawRoof(-19.8, -9.2, -28.6, -16.8, '關帝殿', false);
+    drawRoof(9.2, 19.8, -28.6, -16.8, '文昌殿', false);
+    drawRoof(-8.8, 8.8, -28.8, -16.6, '聖母殿', true);
+    // 庭院綠樹點綴
+    ctx.fillStyle = 'rgba(72, 148, 86, 0.72)';
+    for (const [tx, tz] of [[23.0, 54.0], [23.0, 38.8], [-36.6, 52.1], [-25.6, 52.3]]) {
+      ctx.beginPath(); ctx.arc(mx(tx), mz(tz), Math.max(2.5, 1.8 * scale), 0, Math.PI * 2); ctx.fill();
+    }
+    if (full) {
+      ctx.font = '700 11px "PingFang TC",sans-serif'; ctx.fillStyle = 'rgba(122, 82, 46, 0.55)';
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText('— 中 庭 —', mx(0), mz(19.0));
+      ctx.fillText('— 廟 埕 —', mx(0), mz(45.5));
+    }
+  } else {
+    // 通用行宮與禪修空間：以暖色建築牆體與屋簷繪製
+    for (const b of sc.def.boxes || []) {
+      const lv = b[4] ?? 0;
+      if (lv !== '*' && lv !== sc.level) continue;
+      const x0 = mx(b[0]), z0 = mz(b[2]), rw = Math.max(2, (b[1] - b[0]) * scale), rh = Math.max(2, (b[3] - b[2]) * scale);
+      ctx.fillStyle = 'rgba(156, 62, 40, 0.34)';
+      ctx.beginPath(); ctx.roundRect(x0, z0, rw, rh, 3); ctx.fill();
+      if (full && rw > 5 && rh > 5) {
+        ctx.strokeStyle = 'rgba(138, 46, 28, 0.42)'; ctx.lineWidth = 0.9; ctx.stroke();
+      }
     }
   }
   for (const [cx, cz, r, lv = 0] of sc.def.circles || []) {
     if (lv !== '*' && lv !== sc.level) continue;
     ctx.beginPath();
-    ctx.arc(mx(cx), mz(cz), Math.max(1.5, r * scale), 0, Math.PI * 2);
-    ctx.fillStyle = 'rgba(168, 110, 48, 0.42)';
+    ctx.arc(mx(cx), mz(cz), Math.max(1.8, r * scale), 0, Math.PI * 2);
+    ctx.fillStyle = 'rgba(196, 134, 48, 0.55)';
     ctx.fill();
   }
 

@@ -396,8 +396,13 @@ export class TempleScene {
     try { await fn(); } finally { this.mode = 'walk'; this.setStation(this.cur, true); }
   }
 
-  // 情境音樂：禪修空間是古琴與洞簫，廟裡是古箏二胡與鐘聲，修行時換成沒有節拍的持續音（不跟木魚搶拍子）
-  sceneMusic(practice = false) { const home = !!this.def.private; this.game.sound.setMusic(practice ? 'practice' : home ? 'home' : 'temple', home ? 'amb_home' : 'amb_temple'); }
+  // 情境音樂：若使用者未手動鎖定白噪音／自選音景，依場景自動切換古琴、廟宇絲竹或修行持續音
+  sceneMusic(practice = false) {
+    const scMode = this.game.soundscape?.mode || 'auto';
+    if (scMode !== 'auto') return;
+    const home = !!this.def.private;
+    this.game.sound.setMusic(practice ? 'practice' : home ? 'home' : 'temple', home ? 'amb_home' : 'amb_temple');
+  }
   // ───────── 自動取景 ─────────
   // 參拜／修行的機位不寫死：依序試幾個位置，從鏡頭往「人」和「神像」各打幾條視線，
   // 挑第一個完全沒被柱子、牆、供桌擋住的；都有遮擋就選擋最少的。回傳 { side, back, up }

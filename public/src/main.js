@@ -13,6 +13,7 @@ import { openJournal, checkReminder } from './practice.js';
 import { createFx } from './fx.js';
 import * as world from './world.js';
 import { playIntro } from './intro.js';
+import { SoundscapeEngine, openSoundscape } from './soundscape.js';
 
 const canvas = document.getElementById('game');
 const mobile = matchMedia('(pointer: coarse)').matches || Math.min(innerWidth, innerHeight) < 560;
@@ -101,6 +102,8 @@ const creator = (() => {
 
 // ───────── 啟動 ─────────
 game.sound = new Sound(); game.sound.on = game.profile.sound !== false;
+game.soundscape = new SoundscapeEngine(game);
+game.openSoundscape = () => openSoundscape(game);
 game.input = new Input(document.getElementById('joy'));
 game.labels = new Labels(document.getElementById('labels'));
 game.net = new Net(game.profile);
@@ -122,6 +125,7 @@ resize();
 
 document.getElementById('btn-start').onclick = () => {
   game.sound.ensure(); game.sound.bell(); game.sound.startMusic();
+  if (game.soundscape.mode !== 'auto') game.soundscape.setMode(game.soundscape.mode);
   document.getElementById('title').classList.add('hidden');
   if (!game.profile.name) game.openCreator(true);
   else game.toHome(true);
