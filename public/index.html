@@ -30,14 +30,14 @@
       </button>
       <div class="chip place"><b id="hud-place"></b><small id="hud-people"></small></div>
       <div class="hud-btns">
-        <button id="btn-emote" title="打招呼" aria-label="打招呼"><img class="ic" src="icons/ui/chat.png" alt=""></button>
-        <button id="btn-list" title="宮廟列表" aria-label="宮廟列表"><img class="ic" src="icons/ui/compass.png" alt=""></button>
-        <button id="btn-view" title="視角回正（拖曳畫面可轉動視角）" aria-label="視角回正"><img class="ic" src="icons/ui/camera.png" alt=""></button>
-        <button id="btn-home" title="回禪修空間" aria-label="回禪修空間"><img class="ic" src="icons/ui/temple.png" alt=""></button>
-        <button id="btn-map" title="回到地圖" aria-label="回到地圖"><img class="ic" src="icons/ui/map.png" alt=""></button>
-        <button id="btn-sound" title="聲音" aria-label="聲音"><img class="ic" src="icons/ui/sound.png" alt=""></button>
+        <button id="btn-emote" aria-label="打招呼與動作"><img class="ic" src="icons/ui/chat.png" alt=""><span>招呼</span></button>
+        <button id="btn-list" aria-label="宮廟列表"><img class="ic" src="icons/ui/lamp.png" alt=""><span>宮廟</span></button>
+        <button id="btn-dex" aria-label="神明圖鑑"><img class="ic" src="icons/ui/book.png" alt=""><span>圖鑑</span></button>
+        <button id="btn-cal" aria-label="神明曆"><img class="ic" src="icons/ui/bell.png" alt=""><span>神明曆</span><i id="cal-badge" class="badge-n hidden"></i></button>
+        <button id="btn-menu" aria-label="選單"><img class="ic" src="icons/ui/compass.png" alt=""><span>選單</span></button>
       </div>
     </div>
+    <button id="quest" class="quest hidden" aria-label="初心任務"><span class="n"></span><span class="txt"></span><span class="go">▸</span></button>
     <div id="guide" class="guide hidden"><span class="arrow">➤</span><span class="txt"></span><span class="dist"></span></div>
     <div id="trip" class="trip hidden">
       <div class="trip-row"><span class="icon"></span><div class="col"><b class="title"></b><small class="meta"></small></div><button class="skip">略過 ▸</button></div>
@@ -56,7 +56,7 @@
     <div class="title-box">
       <div class="seal">寶島</div>
       <h1>神明朝聖地圖</h1>
-      <p class="tag">從自己的禪修空間醒來，走進廟宇合十參拜<br>念佛・擲筊・求籤・點燈・集氣解鎖全臺宮廟</p>
+      <p class="tag">從自己的禪修空間醒來，走進廟宇合十參拜<br>念佛・擲筊・求籤・點燈・收集神明圖鑑</p>
       <button id="btn-start" class="btn primary big">開始朝聖</button>
       <p class="fine">原型示範版｜進度只存在這台裝置，不需註冊</p>
     </div>
@@ -68,9 +68,12 @@
       <h2>建立你的信眾角色</h2>
       <label class="field"><span>暱稱</span><input id="cr-name" maxlength="12" placeholder="例如：阿明、小惠" autocomplete="off"></label>
       <div id="cr-opts"></div>
-      <button id="cr-ok" class="btn primary big">完成，出發！</button>
+      <div class="cr-foot"><button id="cr-ok" class="btn primary big">完成，出發！</button></div>
     </div>
   </div>
+
+  <!-- 進廟的介紹片頭：半透明遮罩疊在 3D 場景上；宮廟有提供影片時會播在中間 -->
+  <div id="intro" class="intro hidden"></div>
 
   <div id="modal" class="modal hidden"></div>
   <div id="toasts"></div>

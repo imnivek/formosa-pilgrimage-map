@@ -59,18 +59,26 @@ export function checkReminder(g) {
 }
 
 // ───────── 修行面板（疊在 3D 場景上，看得到自己盤坐敲木魚） ─────────
+// 版面原則（手機單手操作）：數字在畫面上方，手指按下去不會遮到；下方拇指區只放一個大的敲擊區；
+// 離開、迴向、切換模式這些不常按的都放在上緣，離敲擊區遠，連按時不會誤觸。
 // host：{ tab, knock(), still(on), close() }
 export function openPractice(g, host) {
-  const p = P(g), el = document.getElementById('worship');
+  const p = P(g), el = document.getElementById('worship'), N = HEART_SUTRA.length;
   let mode = host.tab || 'count', session = 0, running = false, timer = null, line = -1, sitStart = 0, sitTick = null, closed = false;
-  const title = h('h2', {}), sub = h('p', {}), bar = h('i'), main = h('div', { class: 'p-main' });
+  const title = h('span', {}), num = h('b', {}, '0'), unit = h('small', {}), sub = h('p', { class: 'p-sub' }), bar = h('i'), main = h('div', { class: 'p-main' });
+  const counter = h('div', { class: 'p-count', 'aria-live': 'polite' }, num, unit);
+  const titleBtn = h('button', { class: 'p-title', 'aria-label': '選擇佛號', on: { click: () => { if (mode === 'count' || mode === 'auto') openMantra(g, top); } } }, title);
   const stopAuto = () => { running = false; clearInterval(timer); timer = null; };
+  const mmss = (s) => `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
   const top = () => {
     const t = todayCount(g);
     title.textContent = mode === 'sutra' ? '般若波羅蜜多心經' : mode === 'sit' ? '靜坐' : p.mantra;
-    sub.textContent = mode === 'sit' ? '放鬆身體，把注意力放在呼吸上' : `今日 ${t} / ${p.goal} 聲｜本次 ${session} 聲・第 ${Math.floor(session / 108) + 1} 圈 ${session % 108}/108`;
-    bar.style.width = Math.min(100, (t / p.goal) * 100) + '%';
+    titleBtn.classList.toggle('pick', mode === 'count' || mode === 'auto');
+    if (mode === 'sutra') { const k = Math.max(0, Math.min(N, line + 1)); num.textContent = k; unit.textContent = `／${N} 句`; sub.textContent = k >= N ? '🙏 誦經圓滿' : '敲一下木魚，念一句'; bar.style.width = (k / N) * 100 + '%'; }
+    else if (mode === 'sit') { num.textContent = mmss(sitStart ? Math.floor((Date.now() - sitStart) / 1000) : 0); unit.textContent = ''; sub.textContent = '放鬆身體，把注意力放在呼吸上'; bar.style.width = '0%'; }
+    else { num.textContent = session; unit.textContent = '聲'; sub.textContent = `第 ${Math.floor(session / 108) + 1} 圈 ${session % 108}/108｜今日 ${t} / ${p.goal} 聲`; bar.style.width = Math.min(100, (t / p.goal) * 100) + '%'; }
   };
+  const pop = () => { counter.classList.remove('pop'); void counter.offsetWidth; counter.classList.add('pop'); };
   const count = () => {
     const before = todayCount(g);
     session++; add(g, p.mantra, 1); g.profile.stats.chant++; host.knock(); g.sound.muyu();
@@ -78,47 +86,54 @@ export function openPractice(g, host) {
     if (session % 108 === 0) { g.sound.qing(); g.addMerit(10, false); g.ui.toast(`📿 第 ${session / 108} 圈圓滿（108 聲）`); }
     if (before < p.goal && before + 1 >= p.goal) { g.sound.chime(); g.addMerit(20, false); g.ui.toast(`🎯 今日目標 ${p.goal} 聲達成，功德 +20`); }
     if (p.voice && mode === 'auto') speak(p.mantra);
-    top(); const k = main.querySelector('.p-knock'); if (k) { k.firstChild.textContent = session; k.classList.add('hit'); setTimeout(() => k.classList.remove('hit'), 90); }
+    if (mode === 'count') { try { navigator.vibrate?.(8); } catch { /* 不支援震動 */ } }
+    top(); pop(); host.count?.(session);
   };
-  const knockBtn = (label, fn) => { const b = h('button', { class: 'p-knock', 'aria-label': '敲木魚' }, h('b', {}, label), h('small', {}, '敲')); b.addEventListener('pointerdown', (e) => { e.preventDefault(); fn(); }); return b; };
+  // 敲擊區：按下的瞬間就算一次（不等放開），兩手拇指輪流按也都算
+  const pad = (label, hint, fn) => {
+    const b = h('button', { class: 'p-pad', 'aria-label': label }, h('img', { class: 'ic', src: 'icons/ui/muyu.png', alt: '' }), h('span', { class: 'col' }, h('b', {}, label), h('small', {}, hint)));
+    b.addEventListener('pointerdown', (e) => { e.preventDefault(); b.classList.add('hit'); setTimeout(() => b.classList.remove('hit'), 90); fn(); });
+    b.addEventListener('contextmenu', (e) => e.preventDefault());
+    return b;
+  };
   const views = {
-    count: () => [knockBtn(session, count), h('p', { class: 'p-hint' }, '每點一下（或按空白鍵）念一聲，木魚跟著敲一下。')],
+    count: () => [pad('敲一下・念一聲', '數字在畫面上方｜電腦可按空白鍵', count)],
     auto: () => {
-      const rate = h('b', {}, `每分鐘 ${p.tempo} 聲`), go = h('button', { class: 'btn primary' }, '▶ 開始');
+      const rate = h('b', {}, `每分鐘 ${p.tempo} 聲`), go = h('button', { class: 'btn primary big' }, '▶ 開始');
       const start = () => { stopAuto(); running = true; timer = setInterval(count, 60000 / p.tempo); go.textContent = '⏸ 暫停'; };
       const toggle = () => { if (running) { stopAuto(); go.textContent = '▶ 繼續'; } else start(); };
       const step = (d) => { p.tempo = Math.max(30, Math.min(160, p.tempo + d)); rate.textContent = `每分鐘 ${p.tempo} 聲`; if (running) start(); };
       go.onclick = toggle; views.toggle = toggle;
       const voice = h('button', { class: 'cp' + (p.voice ? ' on' : ''), on: { click: () => { p.voice = !p.voice; voice.classList.toggle('on', p.voice); voice.textContent = p.voice ? '🔈 語音領念：開' : '🔈 語音領念：關'; if (!p.voice) window.speechSynthesis?.cancel(); } } }, p.voice ? '🔈 語音領念：開' : '🔈 語音領念：關');
-      return [h('div', { class: 'p-row' }, h('button', { class: 'btn', on: { click: () => step(-5) } }, '−'), rate, h('button', { class: 'btn', on: { click: () => step(5) } }, '＋')),
-        h('div', { class: 'p-row' }, go, voice), h('p', { class: 'p-hint' }, '木魚依固定節拍自動敲，跟著念就好；語音用的是裝置內建的朗讀。')];
+      return [h('div', { class: 'p-row' }, h('button', { class: 'btn p-step', 'aria-label': '慢一點', on: { click: () => step(-5) } }, '−'), rate, h('button', { class: 'btn p-step', 'aria-label': '快一點', on: { click: () => step(5) } }, '＋'), voice),
+        h('div', { class: 'p-row' }, go), h('p', { class: 'p-hint' }, '木魚依固定節拍自動敲，跟著念就好；語音用的是裝置內建的朗讀。')];
     },
     sutra: () => {
       const view = h('div', { class: 'sutra', style: `font-size:${[14, 16, 19, 22][p.font]}px` });
-      const render = () => view.replaceChildren(...[line - 2, line - 1].filter((k) => k >= 0).map((k) => h('div', {}, HEART_SUTRA[k])), h('div', { class: 'cur' }, line < 0 ? '敲一下木魚，開始誦讀' : line >= HEART_SUTRA.length ? '🙏 誦經圓滿，功德 +30' : HEART_SUTRA[line]));
+      const render = () => view.replaceChildren(...[line - 2, line - 1].filter((k) => k >= 0).map((k) => h('div', {}, HEART_SUTRA[k])), h('div', { class: 'cur' }, line < 0 ? '敲一下木魚，開始誦讀' : line >= N ? '🙏 誦經圓滿，功德 +30' : HEART_SUTRA[line]));
       const next = () => {
-        if (line >= HEART_SUTRA.length) return;
+        if (line >= N) return;
         host.knock(); g.sound.muyu(); line++;
-        if (line >= HEART_SUTRA.length) { g.sound.bell(); g.profile.stats.sutra++; add(g, SUTRA, 1, '部'); g.addMerit(30, false); }
-        render();
+        if (line >= N) { g.sound.bell(); g.profile.stats.sutra++; add(g, SUTRA, 1, '部'); g.addMerit(30, false); host.sutra?.(); }
+        render(); top(); pop();
       };
       views.next = next; render();
       const size = (d) => { p.font = Math.max(0, Math.min(3, p.font + d)); view.style.fontSize = [14, 16, 19, 22][p.font] + 'px'; };
-      return [view, h('div', { class: 'p-row' }, h('button', { class: 'cp', on: { click: () => size(-1) } }, 'A−'), knockBtn('誦', next), h('button', { class: 'cp', on: { click: () => size(1) } }, 'A＋'))];
+      // 字級鈕放在經文框下面（原本浮在木魚和磬上面，會擋到畫面）
+      return [view, h('div', { class: 'p-row p-font' }, h('span', { class: 'lab' }, '經文字級'), h('button', { class: 'cp', 'aria-label': '字小一點', on: { click: () => size(-1) } }, 'A−'), h('button', { class: 'cp', 'aria-label': '字大一點', on: { click: () => size(1) } }, 'A＋')), pad('念下一句', '敲一下木魚，往下一句', next)];
     },
     sit: () => {
-      const clock = h('div', { class: 'p-clock' }, '00:00'), go = h('button', { class: 'btn primary' }, '🔔 開始靜坐');
-      const show = () => { const s = Math.floor((Date.now() - sitStart) / 1000); clock.textContent = `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`; };
+      const go = h('button', { class: 'btn primary big' }, '🔔 開始靜坐');
       go.onclick = () => {
-        if (!sitStart) { sitStart = Date.now(); g.sound.qing(); sitTick = setInterval(show, 500); go.textContent = '🔔 結束靜坐'; }
-        else { const min = endSit(); go.textContent = '🔔 開始靜坐'; clock.textContent = '00:00'; g.ui.toast(min ? `靜坐 ${min} 分鐘，已記入功課簿` : '靜坐未滿 1 分鐘，不記錄'); }
+        if (!sitStart) { sitStart = Date.now(); g.sound.qing(); sitTick = setInterval(top, 500); go.textContent = '🔔 結束靜坐'; }
+        else { const min = endSit(); go.textContent = '🔔 開始靜坐'; top(); g.ui.toast(min ? `靜坐 ${min} 分鐘，已記入功課簿` : '靜坐未滿 1 分鐘，不記錄'); if (min) host.sat?.(min); }
       };
-      return [clock, h('div', { class: 'p-row' }, go), h('p', { class: 'p-hint' }, '引磬一聲開始、一聲結束，滿 1 分鐘會自動記入功課簿。')];
+      return [h('div', { class: 'p-row' }, go), h('p', { class: 'p-hint' }, '引磬一聲開始、一聲結束，滿 1 分鐘會自動記入功課簿。時間顯示在畫面上方。')];
     },
   };
   const endSit = () => { if (!sitStart) return 0; const min = Math.floor((Date.now() - sitStart) / 60000); sitStart = 0; clearInterval(sitTick); g.sound.qing(); if (min) add(g, SIT, min, '分鐘'); return min; };
-  const TABS = [['count', '📿 計數'], ['auto', '🥁 自動節拍'], ['sutra', '📖 誦經'], ['sit', '🧘 靜坐']];
-  const tabs = h('div', { class: 'chips p-tabs' }, TABS.map(([k, label]) => h('button', { class: 'cp', 'data-k': k, on: { click: () => setMode(k) } }, label)));
+  const TABS = [['count', '📿 計數'], ['auto', '🥁 自動'], ['sutra', '📖 誦經'], ['sit', '🧘 靜坐']];
+  const tabs = h('div', { class: 'p-tabs', role: 'tablist' }, TABS.map(([k, label]) => h('button', { class: 'cp', 'data-k': k, on: { click: () => setMode(k) } }, label)));
   function setMode(k) {
     stopAuto(); endSit(); mode = k; views.toggle = views.next = null;
     tabs.querySelectorAll('.cp').forEach((c) => c.classList.toggle('on', c.dataset.k === k));
@@ -132,7 +147,7 @@ export function openPractice(g, host) {
   const close = () => {
     if (closed) return; closed = true; stopAuto(); endSit(); window.speechSynthesis?.cancel(); removeEventListener('keydown', key);
     clearTimeout(saveT); g.save(); g.ui.refreshMe();
-    el.className = 'worship hidden'; el.replaceChildren(); document.body.classList.remove('worshiping'); g.input.enabled = true; host.close();
+    el.className = 'worship hidden'; el.replaceChildren(); document.body.classList.remove('worshiping', 'practicing'); g.input.enabled = true; host.close();
   };
   const finish = () => {   // 迴向
     stopAuto(); endSit();
@@ -146,15 +161,14 @@ export function openPractice(g, host) {
   };
   el.className = 'worship practice';
   el.replaceChildren(
-    h('div', { class: 'w-top' }, title, sub, h('div', { class: 'p-bar' }, bar)),
-    h('div', { class: 'w-bot' }, h('div', { class: 'w-in' }, tabs, main,
-      h('div', { class: 'actions' },
-        h('button', { class: 'btn', on: { click: () => openMantra(g, top) } }, '佛號'),
-        h('button', { class: 'btn', on: { click: () => openGoal(g, top) } }, '目標'),
-        h('button', { class: 'btn', on: { click: () => openJournal(g, top) } }, '功課簿'),
-        h('button', { class: 'btn primary', on: { click: finish } }, '迴向・結束'),
-        h('button', { class: 'btn ghost', on: { click: close } }, '離開')))));
-  document.body.classList.add('worshiping'); g.input.enabled = false; addEventListener('keydown', key);
+    h('div', { class: 'w-top' },
+      h('div', { class: 'p-nav' }, h('button', { class: 'p-navb', on: { click: close } }, '‹ 離開'), titleBtn, h('button', { class: 'p-navb gold', on: { click: finish } }, '迴向 ✓')),
+      counter, sub, h('div', { class: 'p-bar' }, bar),
+      h('div', { class: 'p-tools' }, tabs,
+        h('button', { class: 'p-tool', title: '每日目標與提醒', 'aria-label': '每日目標與提醒', on: { click: () => openGoal(g, top) } }, '🎯'),
+        h('button', { class: 'p-tool', title: '功課簿', 'aria-label': '功課簿', on: { click: () => openJournal(g, top) } }, '📒'))),
+    h('div', { class: 'w-bot' }, h('div', { class: 'w-in' }, main)));
+  document.body.classList.add('worshiping', 'practicing'); g.input.enabled = false; addEventListener('keydown', key);
   setMode(mode);
 }
 
@@ -210,7 +224,7 @@ export function openJournal(g, onChange) {
       let items;
       if (view === 'day') items = rs.map((r) => {
         const n = h('input', { class: 'inp p-num', type: 'number', min: 0, value: r.n, inputMode: 'numeric', on: { change: () => { r.n = Math.max(0, Math.round(+n.value) || 0); changed(); } } });
-        return h('div', { class: 'p-rec' }, h('span', {}, r.m, r.manual ? h('small', {}, '（手動）') : null), n, h('small', {}, r.u), h('button', { class: 'p-del', 'aria-label': '刪除', on: { click: () => { p.records = p.records.filter((x) => x !== r); changed(); } } }, '✕'));
+        return h('div', { class: 'p-rec' }, h('span', {}, r.m, r.manual ? h('small', {}, '（手動）') : null), n, h('small', {}, r.u), h('button', { class: 'p-del', 'aria-label': '刪除', on: { click: (e) => { const b = e.currentTarget; if (!b.classList.contains('sure')) { b.classList.add('sure'); b.textContent = '刪除？'; setTimeout(() => { if (b.isConnected) { b.classList.remove('sure'); b.textContent = '✕'; } }, 3000); return; } p.records = p.records.filter((x) => x !== r); changed(); } } }, '✕'));
       });
       else { const by = new Map(); for (const r of rs) by.set(r.m, (by.get(r.m) || 0) + r.n); items = [...by].map(([m, n]) => h('div', { class: 'p-rec' }, h('span', {}, m), h('b', {}, n.toLocaleString()), h('small', {}, unitOf(m)))); }
       return h('div', { class: 'p-day' }, h('div', { class: 'p-dh' }, h('b', {}, k), h('small', {}, `念佛 ${total.toLocaleString()} 聲`)), items);

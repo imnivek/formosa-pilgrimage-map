@@ -42,7 +42,7 @@ function publicState(pid) {
 
 // ───────── HTTP ─────────
 const server = http.createServer((req, res) => {
-  let urlPath = decodeURIComponent((req.url || '/').split('?')[0]);
+  let urlPath; try { urlPath = decodeURIComponent((req.url || '/').split('?')[0]); } catch { res.writeHead(400); return res.end(); }   // 壞掉的百分號編碼（例如 /%）
   if (urlPath === '/') urlPath = '/index.html';
   const file = path.normalize(path.join(PUBLIC, urlPath));
   if (!file.startsWith(PUBLIC)) { res.writeHead(403); return res.end(); }
@@ -73,6 +73,7 @@ wss.on('connection', (ws) => {
   ws.on('message', (raw) => {
     if (--p.budget < 0) return; // 簡易流量限制
     let m; try { m = JSON.parse(raw); } catch { return; }
+    if (!m || typeof m !== 'object') return;   // null、數字、字串等不是訊息物件，直接丟掉（否則下一行讀 m.t 會讓整個伺服器當掉）
     switch (m.t) {
       case 'hello': {
         p.pid = clean(m.pid, 40); p.name = clean(m.name, 12) || '信眾';

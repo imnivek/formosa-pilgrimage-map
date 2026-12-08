@@ -34,7 +34,8 @@ export function buildGeneric(temple) {
   const stations = [
     { id: 'main', kind: 'deity', deity: temple.deityKind, title: temple.deity, sub: `${temple.name}・主祀`, x: 0, z: -1.5, r: 1.5, face: Math.PI, look: [0, 3.5, -10.6], statue, back: 5,
       info: `${temple.blurb} 這裡是信眾集氣啟動的臨時行宮，廟方正式進駐後將依實景重建。`, extras: ['bwei'] },
+    { id: 'burner', kind: 'auto', title: '香爐', sub: '廟埕中央', x: 0, z: 9.6, r: 1.5, rite: 'incense', info: '傳統上先在這裡朝外拜天公，再進殿拜主神。這個世界裡不點香，雙手合十就可以。', quiet: true },
     { id: 'exit', kind: 'exit', title: '廟門', sub: '離開廟宇・回到地圖', x: 0, z: 24.4, r: 1.8, info: '回到寶島神明地圖。' },
   ];
-  return { id: temple.id, name: temple.name, group: root, boxes, circles, fades, stations, npcs: [], wanderers: [], lampTowers: [], route: ['main'], bounds: [-16.4, 16.4, -16, 25.6], spawn: { x: 0, z: 19, r: Math.PI }, note: '這是信眾集氣啟動的臨時行宮' };
+  return { id: temple.id, name: temple.name, group: root, boxes, circles, fades, stations, npcs: [], wanderers: [], lampTowers: [], route: ['main'], bounds: [-16.4, 16.4, -16, 25.6], spawn: { x: 0, z: 19, r: Math.PI }, board: { x: -6.2, z: 13.6, ry: 0.3 }, note: '這是信眾集氣啟動的臨時行宮' };
 }

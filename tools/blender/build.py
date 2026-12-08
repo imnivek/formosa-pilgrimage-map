@@ -219,7 +219,20 @@ def build_pilgrim():
             gh = S.Geo(pal); P.pilgrim_hat(P.Ctx(gh, c.hc, c.hr), i); objs.append(gh.build(f'hat_{i}', mat, rig.ob))
 
     # ── 動作 ──
+    # 兩種寫法並存：舊動作是「少數幾個鍵＋Blender 曲線內插」；細修過與新增的動作改成「逐格取鍵」，
+    # 每一格的姿勢都由 track()／pose_track() 算出來，預備、停頓、回彈、跟隨的時間感完全由這裡決定。
     SP = V('spine')
+    track, ptrack, blend = S.track, S.pose_track, S.blend_pose
+    ZERO = ({}, {})                                              # 歸零站姿
+    LEG = V('leg_L').z                                           # 髖關節離地高度：髖部側移時反算腿的角度，讓腳掌留在原地
+    THIGH = V('leg_L').z - V('shin_L').z
+    ARMS = [f'{b}_{sd}' for sd in 'LR' for b in ('arm', 'fore', 'hand')]
+    breath = lambda f, n: 0.5 - 0.5 * math.cos(2 * PI * f / n)   # 0→1→0，首尾速度為零，循環相接
+
+    def bake(n, fn, first=None, last=None):
+        """逐格取鍵：fn(格) → (rots, locs)。first／last 可指定首尾要完全等於哪個姿勢。"""
+        for f in range(n + 1):
+            rig.key(f, *(first if f == 0 and first is not None else last if f == n and last is not None else fn(f)))
 
     def hands(targets, spine=0.0, off=(0, 0, 0), pole=None, hd=None, twist=0.0):
         """targets: {'L': (x,y,z), 'R': ...} 為「身體直立時」的手腕位置，會跟著上身前傾一起轉。"""
@@ -232,9 +245,9 @@ def build_pilgrim():
             out.update(rig.arm_ik(sd, t, pole or (s, 0.35, -0.5), Ps, hdir, off))
         return out
 
-    def pray(spine=0.0, head=0.10, lift=0.0, off=(0, 0, 0), extra=None):
+    def pray(spine=0.0, head=0.10, lift=0.0, off=(0, 0, 0), extra=None, fwd=0.0):
         r = {'spine': E(spine), 'head': (head, 0, 0)}
-        r.update(hands({'L': (0.045, -0.27, 0.665 + lift), 'R': (-0.045, -0.27, 0.665 + lift)}, spine, off,
+        r.update(hands({'L': (0.045, -0.27 - fwd, 0.665 + lift), 'R': (-0.045, -0.27 - fwd, 0.665 + lift)}, spine, off,
                        hd={'L': (-0.30, -0.12, 1), 'R': (0.30, -0.12, 1)}))
         if extra:
             r.update(extra)
@@ -249,12 +262,43 @@ def build_pilgrim():
             legs[f'leg_{sd}'] = (-a, 0, 0); legs[f'shin_{sd}'] = (PI / 2 - 0.12 + a, 0, 0)
         return legs, (0, dy, dz)
 
-    # idle
+    def shift(dx):
+        """重心側移 dx：髖部平移，兩腿反向擺一個小角度，腳掌留在原地。回傳（腿的旋轉角, 髖位移）。"""
+        return math.asin(dx / LEG), (dx, 0, 0)
+
+    # 盤腿坐（sit、chant、sit_in、sit_out 共用）
+    sit_legs = {}
+    for s, sd in P.SIDES:
+        sit_legs[f'leg_{sd}'] = E(-1.35, 0, s * 0.75); sit_legs[f'shin_{sd}'] = E(1.9, 0, -s * 0.25)
+
+    def sit_pose(k=0.0):
+        return ({'spine': E(0.02 * k), 'head': (0.10, 0, 0), **sit_legs,
+                 **hands({'L': (0.07, -0.20, 0.50), 'R': (-0.07, -0.20, 0.50)}, 0, (0, 0, -0.30), hd={'L': (-0.9, -0.3, 0.1), 'R': (0.9, -0.3, 0.1)})},
+                {'hips': (0, 0, -0.30 - 0.004 * k)})
+
+    # 念佛（chant、knock 共用）：左手胸前立單掌、右手握槌停在木魚上方
+    R_HD = Vector((0, -0.8, -0.6)); R_RDY = Vector((-0.20, -0.24, 0.74)); R_HIT = Vector((-0.20, -0.37, 0.50))
+    L_ARM = hands({'L': (0.03, -0.26, 0.67)}, 0, hd={'L': (-0.3, -0.12, 1)})      # 左臂三根骨頭：chant、knock 的每一格都寫入這同一組數值
+    R_REST = hands({'R': R_RDY}, 0, hd={'R': R_HD})
+
+    def chant_pose(k=0.0):
+        """k＝呼吸 0→1。上身不轉、兩臂的旋轉完全不變，呼吸只用胸口的位移（3 公釐）加上頭極輕的點動。
+        不用旋轉做呼吸的原因：匯出的 glb 會把旋轉量化成約 0.011 弧度一階，這麼小的起伏會變成一格一格的跳動；
+        若再用手臂反向補償，左手腕反而會跟著顫（實測約 2–5 公釐、1.5 度），掛在上面的念珠就會抖。"""
+        return ({'spine': E(0), 'head': (0.12 + 0.02 * k, 0, 0), **sit_legs, **L_ARM, **R_REST},
+                {'hips': (0, 0, -0.30 - 0.004 * k), 'spine': (0, 0, 0.003 * k)})
+
+    # idle：呼吸（手臂微微外張、前臂跟著動）＋重心左右微移（腳掌不滑）；第 0 格＝歸零站姿
     rig.begin('idle')
-    for f, k in ((0, 0), (24, 1), (48, 0)):
-        rig.key(f, {'head': (0.03 * k, 0, 0), 'arm_L': (0, -0.04 * k, 0), 'arm_R': (0, 0.04 * k, 0), 'spine': (0.015 * k, 0, 0)}, {'hips': (0, 0, -0.006 * k)})
+
+    def idle_pose(f):
+        k = breath(f, 48); th, hp = shift(0.007 * math.sin(2 * PI * f / 48))
+        return ({'head': (0.03 * k, 0.5 * th, 0), 'spine': (0.015 * k, -0.6 * th, 0), 'leg_L': (0, th, 0), 'leg_R': (0, th, 0),
+                 'arm_L': (0, -0.05 * k, 0), 'arm_R': (0, 0.05 * k, 0), 'fore_L': (-0.04 * k, 0, 0), 'fore_R': (-0.04 * k, 0, 0)},
+                {'hips': hp, 'spine': (0, 0, -0.005 * k)})
+    bake(48, idle_pose)
     rig.end()
-    # walk
+    # walk：步幅與 16 格週期不變；過中點時髖部往支撐腳側移一點、上身反向微傾
     rig.begin('walk')
 
     def step(m):   # m=+1：左腳在前
@@ -263,10 +307,11 @@ def build_pilgrim():
                  f'arm_{L}': (0.62, 0, 0), f'fore_{L}': (-0.20, 0, 0), f'arm_{R}': (-0.62, 0, 0), f'fore_{R}': (-0.55, 0, 0),
                  'spine': (0.07, 0, 0.10 * m), 'head': (-0.03, 0, -0.08 * m)}, {'hips': (0, 0, -0.014)})
 
-    def passing(m):  # m=+1：右腳正往前擺
+    def passing(m):  # m=+1：右腳正往前擺（左腳支撐）
         L, R = ('L', 'R') if m > 0 else ('R', 'L')
-        return ({f'leg_{L}': (0.05, 0, 0), f'leg_{R}': (-0.22, 0, 0), f'shin_{R}': (1.05, 0, 0), f'fore_{L}': (-0.3, 0, 0), f'fore_{R}': (-0.3, 0, 0),
-                 'spine': (0.07, 0, 0)}, {'hips': (0, 0, 0.022)})
+        th, hp = shift(0.012 * m)
+        return ({f'leg_{L}': (0.05, th, 0), f'leg_{R}': (-0.22, th, 0), f'shin_{R}': (1.05, 0, 0), f'fore_{L}': (-0.3, 0, 0), f'fore_{R}': (-0.3, 0, 0),
+                 'spine': (0.07, -0.7 * th, 0), 'head': (0, 0.3 * th, 0)}, {'hips': (hp[0], 0, 0.022)})
     for f, (r, l) in ((0, step(1)), (4, passing(1)), (8, step(-1)), (12, passing(-1)), (16, step(1))):
         rig.key(f, r, l)
     rig.end()
@@ -275,10 +320,15 @@ def build_pilgrim():
     for f, k in ((0, 0), (24, 1), (48, 0)):
         rig.key(f, pray(0.03 * k, 0.12, 0.006 * k))
     rig.end()
-    # bow：合十鞠躬
+    # bow：合十鞠躬（預備微後仰 → 彎腰，頭先低 → 停頓 → 回正，頭比身體晚抬起）
     rig.begin('bow')
-    for f, sp_, hd_, y in ((0, 0, 0.12, 0), (9, 0.78, 0.25, 0.05), (16, 0.78, 0.25, 0.05), (30, 0, 0.12, 0)):
-        rig.key(f, pray(sp_, hd_, 0, (0, y, 0)), {'hips': (0, y, 0)})
+    b_sp = track((0, 0), (3, -0.045), (11, 0.78), (14, 0.795), (17, 0.78), (27, -0.012), (30, 0))
+    b_hd = track((0, 0.12), (3, 0.15), (9, 0.30), (20, 0.30), (30, 0.12))
+
+    def bow_pose(f):
+        sp_ = b_sp(f); y = 0.064 * max(0.0, sp_)
+        return pray(sp_, b_hd(f), 0, (0, y, 0)), {'hips': (0, y, 0)}
+    bake(30, bow_pose)
     rig.end()
     # 跪：kneel_in → kneel（循環）→ kowtow（叩首）→ kneel_out
     kl, koff = kneel(0)
@@ -326,15 +376,27 @@ def build_pilgrim():
     for f, k in ((0, 0), (3, 1), (6, 0), (9, -1), (12, 0)):
         rig.key(f, {'spine': E(0.14), 'head': (0.16, 0, 0), **hands({'L': (0.10, -0.33, 0.60 + 0.045 * k), 'R': (-0.10, -0.33, 0.60 + 0.045 * k)}, 0.14, hd={'L': (-0.5, -0.5, 0.6), 'R': (0.5, -0.5, 0.6)})})
     rig.end()
-    # knock：敲木魚（左手單掌、右手敲）
+    # knock：敲木魚。首尾＝chant 第 0 格的上半身；左臂三根骨頭每一格都寫入同一組數值 L_ARM（完全不動），只有右臂動：
+    # 0–2 微微抬起蓄力 → 2–5 加速敲下（第 5 格接觸，目標與手的朝向同舊版）→ 5–7 小幅回彈 → 7–14 緩緩收回
+    C0 = chant_pose(0)[0]
+    k_pos = track((0, R_RDY), (2, R_RDY + Vector((0, 0.02, 0.04))), (5, R_HIT, S.ease_in), (7, R_HIT + Vector((0, 0.015, 0.05)), S.ease_out), (14, R_RDY))
+    k_dir = track((0, R_HD), (2, (0, -0.92, -0.36)), (5, R_HD, S.ease_in), (7, (0, -0.86, -0.50), S.ease_out), (14, R_HD))
+    k_head = track((0, 0.12), (3, 0.115), (5, 0.155, S.ease_in), (9, 0.12), (14, 0.12))
     rig.begin('knock')
-    for f, z, y in ((0, 0.74, -0.24), (4, 0.52, -0.36), (6, 0.50, -0.37), (12, 0.74, -0.24)):
-        rig.key(f, {'head': (0.12, 0, 0), **hands({'L': (0.03, -0.26, 0.67), 'R': (-0.20, y, z)}, 0, hd={'L': (-0.3, -0.12, 1), 'R': (0, -0.8, -0.6)})})
+    bake(14, lambda f: ({'spine': C0['spine'], 'head': (k_head(f), 0, 0), **L_ARM, **hands({'R': k_pos(f)}, 0, hd={'R': k_dir(f)})}, {}))
     rig.end()
-    # offer：奉獻／點燈（雙手捧起）
+    # offer：奉獻／點燈（雙手捧起 → 小停頓 → 微微低頭致意 → 放下）
     rig.begin('offer')
-    for f, z, y, hd_ in ((0, 0.62, -0.32, 0.1), (12, 0.98, -0.40, -0.12), (26, 0.98, -0.40, -0.12), (40, 0.62, -0.32, 0.1)):
-        rig.key(f, {'head': (hd_, 0, 0), **hands({'L': (0.10, y, z), 'R': (-0.10, y, z)}, 0, hd={'L': (-0.4, -0.7, 0.4), 'R': (0.4, -0.7, 0.4)})})
+    o_z = track((0, 0.62), (12, 0.985), (15, 0.98), (21, 0.955), (26, 0.955), (40, 0.62))
+    o_y = track((0, -0.32), (12, -0.40), (26, -0.40), (40, -0.32))
+    o_hd = track((0, 0.10), (11, -0.12), (15, -0.12), (21, 0.03), (26, 0.03), (40, 0.10))      # 手舉在下巴前，頭只微微低，免得下巴壓到手
+    o_sp = track((0, 0), (15, 0), (21, 0.06), (26, 0.06), (36, 0), (40, 0))
+
+    def offer_pose(f):
+        sp_ = o_sp(f)
+        return ({'spine': E(sp_), 'head': (o_hd(f), 0, 0),
+                 **hands({'L': (0.10, o_y(f), o_z(f)), 'R': (-0.10, o_y(f), o_z(f))}, sp_, hd={'L': (-0.4, -0.7, 0.4), 'R': (0.4, -0.7, 0.4)})}, {})
+    bake(40, offer_pose)
     rig.end()
     # wash：淨手
     rig.begin('wash')
@@ -349,12 +411,7 @@ def build_pilgrim():
     # sit：盤腿靜坐（禪修）
     rig.begin('sit')
     for f, k in ((0, 0), (36, 1), (72, 0)):
-        legs = {}
-        for s, sd in P.SIDES:
-            legs[f'leg_{sd}'] = E(-1.35, 0, s * 0.75); legs[f'shin_{sd}'] = E(1.9, 0, -s * 0.25)
-        rig.key(f, {'spine': E(0.02 * k), 'head': (0.10, 0, 0), **legs,
-                    **hands({'L': (0.07, -0.20, 0.50), 'R': (-0.07, -0.20, 0.50)}, 0, (0, 0, -0.30), hd={'L': (-0.9, -0.3, 0.1), 'R': (0.9, -0.3, 0.1)})},
-                {'hips': (0, 0, -0.30 - 0.004 * k)})
+        rig.key(f, *sit_pose(k))
     rig.end()
     # sleep：躺臥（從禪房醒來）
     rig.begin('wake')
@@ -367,12 +424,118 @@ def build_pilgrim():
     rig.key(58, {})
     rig.end()
 
+    # ── 以下為新增動作（接在原有 16 個之後） ──
+    # chant：念佛的坐姿循環。左手胸前立單掌、右手握槌停在木魚上方，只有很輕的呼吸；下半身同 sit
+    rig.begin('chant')
+    bake(72, lambda f: chant_pose(breath(f, 72)))
+    rig.end()
+    # sit_in：站 → 盤腿坐下（最後一格＝sit 第 0 格）；sit_out：盤腿 → 站起（第一格＝sit 第 0 格、最後一格歸零）
+    SIT0 = sit_pose(0)
+    sit_arms = ({b: SIT0[0][b] for b in ARMS}, {})
+    bal = lambda sp_: (hands({'L': (0.26, -0.22, 0.56), 'R': (-0.26, -0.22, 0.56)}, sp_, hd={'L': (0, -0.5, -0.85), 'R': (0, -0.5, -0.85)}), {})   # 雙手略往前伸保持平衡
+    rig.begin('sit_in')
+    si_leg = ptrack((0, ZERO), (17, (sit_legs, {})))
+    si_arm = ptrack((0, ZERO), (9, bal(0.30)), (20, sit_arms), (24, sit_arms))
+    si_z = track((0, 0), (19, -0.312), (24, -0.30)); si_y = track((0, 0), (9, 0.04), (21, 0), (24, 0))
+    si_sp = track((0, 0), (8, 0.30), (19, 0.05), (24, 0)); si_hd = track((0, 0), (8, -0.10), (19, 0.12), (24, 0.10))
+    bake(24, lambda f: ({'spine': E(si_sp(f)), 'head': (si_hd(f), 0, 0), **si_leg(f)[0], **si_arm(f)[0]}, {'hips': (0, si_y(f), si_z(f))}), first=ZERO, last=SIT0)
+    rig.end()
+    rig.begin('sit_out')
+    so_leg = ptrack((0, (sit_legs, {})), (4, (sit_legs, {})), (18, ZERO))
+    so_arm = ptrack((0, sit_arms), (7, bal(0.32)), (12, bal(0.26)), (21, ZERO), (22, ZERO))
+    so_z = track((0, -0.30), (4, -0.292), (18, 0.004), (22, 0)); so_y = track((0, 0), (8, 0.04), (19, 0), (22, 0))
+    so_sp = track((0, 0), (6, 0.32), (12, 0.26), (20, -0.01), (22, 0)); so_hd = track((0, 0.10), (6, -0.08), (14, -0.02), (22, 0))
+    bake(22, lambda f: ({'spine': E(so_sp(f)), 'head': (so_hd(f), 0, 0), **so_leg(f)[0], **so_arm(f)[0]}, {'hips': (0, so_y(f), so_z(f))}), first=SIT0, last=ZERO)
+    rig.end()
+    # incense：持香拜一下（合握的手舉高 → 上身前傾 0.35 → 回正放下）；首尾＝pray 第 0 格
+    # 手臂很短，舉不到額前：手停在下巴前方，舉起時頭微抬讓出空間，拜的幅度交給上身
+    rig.begin('incense')
+    in_up = track((0, 0), (8, 1), (20, 1), (28, 0), (30, 0))
+    in_sp = track((0, 0), (8, -0.03), (10, -0.03), (16, 0.35), (19, 0.35), (26, 0), (30, 0))
+    in_hd = track((0, 0.12), (8, 0.0), (10, 0.0), (16, 0.06), (19, 0.06), (27, 0.10), (30, 0.12))
+
+    def incense_pose(f):
+        sp_ = in_sp(f); y = 0.064 * max(0.0, sp_); u = in_up(f)
+        return pray(sp_, in_hd(f), 0.20 * u, (0, y, 0), fwd=0.10 * u), {'hips': (0, y, 0)}
+    bake(30, incense_pose)
+    rig.end()
+    # nod：合十微微點頭問好；首尾＝pray 第 0 格
+    rig.begin('nod')
+    n_sp = track((0, 0), (2, -0.012), (8, 0.10), (11, 0.10), (18, 0), (20, 0))
+    n_hd = track((0, 0.12), (2, 0.10), (7, 0.32), (11, 0.32), (20, 0.12))
+
+    def nod_pose(f):
+        sp_ = n_sp(f); y = 0.064 * max(0.0, sp_)
+        return pray(sp_, n_hd(f), 0, (0, y, 0)), {'hips': (0, y, 0)}
+    bake(20, nod_pose)
+    rig.end()
+    # cheer：雙手高舉歡呼、輕輕一蹬（下蹲蓄力 → 蹬起、手舉高 → 落地緩衝 → 放下）；首尾歸零
+    rig.begin('cheer')
+
+    def arms2(x, y, z, hx=0.25, hz=1.0, pole=(0.2, -0.6)):
+        r = {}
+        for s, sd in P.SIDES:
+            r.update(hands({sd: (s * x, y, z)}, 0, pole=(s, pole[0], pole[1]), hd={sd: (s * hx, 0, hz)}))
+        return r, {}
+    UP, UP2 = arms2(0.52, -0.08, 1.06), arms2(0.60, -0.08, 1.04)
+    BACK = arms2(0.36, 0.10, 0.46, hx=0.1, hz=-1.0, pole=(0.5, -0.3))
+    c_arm = ptrack((0, ZERO), (5, BACK), (9, UP, S.ease_out), (12, UP2), (15, UP), (18, UP2), (20, UP), (27, ZERO), (28, ZERO))
+    c_a = track((0, 0), (5, 0.42), (8, 0, S.ease_in), (13, 0), (15, 0.26, S.ease_out), (22, 0), (28, 0))        # 膝蓋彎曲
+    c_hop = track((0, 0), (7, 0), (10, 0.05, S.ease_out), (13, 0, S.ease_in), (28, 0))                          # 離地
+    c_sp = track((0, 0), (5, 0.14), (9, -0.08), (15, 0.05), (22, 0), (28, 0)); c_hd = track((0, 0), (5, 0.06), (9, -0.16), (19, -0.10), (27, 0), (28, 0))
+
+    def cheer_pose(f):
+        a = c_a(f)
+        return ({'spine': E(c_sp(f)), 'head': (c_hd(f), 0, 0), 'leg_L': (-a, 0, 0), 'leg_R': (-a, 0, 0), 'shin_L': (a, 0, 0), 'shin_R': (a, 0, 0), **c_arm(f)[0]},
+                {'hips': (0, THIGH * math.sin(a), c_hop(f) - THIGH * (1 - math.cos(a)))})
+    bake(28, cheer_pose, first=ZERO, last=ZERO)
+    rig.end()
+    # clap：胸前拍手三下（第 9、15、21 格合掌）；首尾歸零
+    rig.begin('clap')
+    cl_x = track((0, 0.15), (7, 0.15), (9, 0.045, S.ease_in), (12, 0.15, S.ease_out), (15, 0.045, S.ease_in), (18, 0.15, S.ease_out), (21, 0.045, S.ease_in), (24, 0.13, S.ease_out), (30, 0.13))
+    cl_w = track((0, 0), (7, 1), (23, 1), (30, 0))
+    cl_sp = track((0, 0), (7, 0.03), (23, 0.03), (30, 0))
+    cl_hd = track((0, 0), (7, -0.03), (9, 0.03, S.ease_in), (12, -0.02), (15, 0.03, S.ease_in), (18, -0.02), (21, 0.03, S.ease_in), (24, 0), (30, 0))
+
+    def clap_pose(f):
+        sp_ = cl_sp(f); x = cl_x(f)
+        arms = hands({'L': (x, -0.27, 0.665), 'R': (-x, -0.27, 0.665)}, sp_, hd={'L': (-0.25, -0.45, 0.85), 'R': (0.25, -0.45, 0.85)})
+        return ({'spine': E(sp_), 'head': (cl_hd(f), 0, 0), **blend(ZERO, (arms, {}), cl_w(f))[0]}, {})
+    bake(30, clap_pose, first=ZERO, last=ZERO)
+    rig.end()
+    # idle2：站著的變化動作（慢慢往左看、重心移到左腳 → 往右看、重心換到右腳 → 回正）；首尾歸零
+    rig.begin('idle2')
+    i_yaw = track((0, 0), (8, 0), (26, 0.38), (38, 0.36), (60, -0.34), (72, -0.32), (90, 0), (96, 0))
+    i_nod = track((0, 0), (26, -0.03), (38, -0.03), (49, 0.05), (60, -0.02), (72, -0.02), (90, 0), (96, 0))
+    i_dx = track((0, 0), (20, 0.02), (40, 0.02), (64, -0.02), (74, -0.02), (93, 0), (96, 0))
+
+    def idle2_pose(f):
+        k = breath(f, 48); th, hp = shift(i_dx(f)); yaw = i_yaw(f); lag = i_yaw(f - 3)
+        return ({'head': (0.03 * k + i_nod(f), 0.5 * th + 0.06 * yaw, yaw), 'spine': (0.015 * k, -0.6 * th, 0.18 * lag), 'leg_L': (0, th, 0), 'leg_R': (0, th, 0),
+                 'arm_L': (0.04 * lag, -0.05 * k, 0), 'arm_R': (-0.04 * lag, 0.05 * k, 0), 'fore_L': (-0.04 * k, 0, 0), 'fore_R': (-0.04 * k, 0, 0)},
+                {'hips': hp, 'spine': (0, 0, -0.005 * k)})
+    bake(96, idle2_pose, first=ZERO, last=ZERO)
+    rig.end()
+
     for o in objs[2:]:
         o.hide_render = True
     if RENDER:
         rig.ob.animation_data.nla_tracks  # 預覽：放一個動作姿勢
     PZ = [(30, 'walk', 0), (30, 'walk', 4), (30, 'pray', 0), (60, 'bow', 12), (40, 'kneel', 0), (60, 'kowtow', 22), (40, 'throw', 14), (40, 'throw', 29),
-          (30, 'shake', 3), (30, 'knock', 5), (30, 'offer', 18), (30, 'wash', 0), (20, 'wave', 6), (30, 'sit', 0), (30, 'wake', 24)]
+          (30, 'shake', 3), (30, 'knock', 5), (30, 'offer', 18), (30, 'wash', 0), (20, 'wave', 6), (30, 'sit', 0), (30, 'wake', 24),
+          # 念佛：chant 與 knock 各格（左手應該完全一樣）
+          (30, 'chant', 0), (30, 'chant', 36), (30, 'knock', 0), (30, 'knock', 2), (30, 'knock', 7),
+          (30, 'knock', 10), (-40, 'chant', 0), (-40, 'knock', 2), (-40, 'knock', 5), (-40, 'knock', 7),
+          # 坐下／起身
+          (40, 'sit_in', 0), (40, 'sit_in', 6), (40, 'sit_in', 12), (40, 'sit_in', 18), (40, 'sit_in', 24),
+          (40, 'sit_out', 0), (40, 'sit_out', 6), (40, 'sit_out', 11), (40, 'sit_out', 16), (40, 'sit_out', 22),
+          # 持香拜、點頭、歡呼、拍手
+          (40, 'incense', 8), (60, 'incense', 17), (40, 'nod', 9), (30, 'cheer', 5), (30, 'cheer', 10),
+          (30, 'cheer', 15), (30, 'clap', 7), (30, 'clap', 9), (30, 'clap', 12), (0, 'clap', 9),
+          # 站姿變化與細修過的既有動作
+          (20, 'idle', 12), (20, 'idle', 36), (20, 'idle2', 28), (20, 'idle2', 62), (0, 'idle2', 28),
+          (60, 'bow', 3), (60, 'bow', 14), (60, 'bow', 23), (30, 'offer', 13), (30, 'offer', 23),
+          (90, 'walk', 0), (90, 'walk', 4), (0, 'walk', 4), (0, 'walk', 12), (90, 'walk', 6)]
     if tp:
         if EXPORT:
             tp.export(os.path.join(OUT, 'pilgrim_tripo.glb'), rig, objs)

@@ -380,6 +380,59 @@ class Rig:
         return out
 
 
+# ───────── 動作小工具：緩動、數值軌、姿勢內插（給「逐格取鍵」的動作用，時間感不靠 Blender 的曲線內插） ─────────
+def smooth(t):
+    t = max(0.0, min(1.0, t)); return t * t * (3 - 2 * t)
+
+
+def ease_in(t):
+    t = max(0.0, min(1.0, t)); return t * t
+
+
+def ease_out(t):
+    t = max(0.0, min(1.0, t)); return 1 - (1 - t) * (1 - t)
+
+
+def linear(t):
+    return max(0.0, min(1.0, t))
+
+
+def track(*keys):
+    """keys: (格, 值[, 緩動])，值可為數字或三維向量。回傳 f(格) → 值；緩動套用在「抵達這個鍵」的那一段，預設 smooth。"""
+    ks = [(k[0], k[1] if isinstance(k[1], (int, float)) else Vector(k[1]), k[2] if len(k) > 2 else smooth) for k in keys]
+
+    def at(f):
+        if f <= ks[0][0]:
+            return ks[0][1] if isinstance(ks[0][1], (int, float)) else ks[0][1].copy()
+        for (f0, v0, _e), (f1, v1, e) in zip(ks, ks[1:]):
+            if f <= f1:
+                return v0 + (v1 - v0) * e((f - f0) / (f1 - f0))
+        return ks[-1][1] if isinstance(ks[-1][1], (int, float)) else ks[-1][1].copy()
+    return at
+
+
+def blend_pose(a, b, t):
+    """兩個姿勢 (rots, locs) 之間內插：旋轉走四元數球面內插、位移線性。只含部分骨頭的姿勢也可以（沒給的視為歸零）。"""
+    (ra, la), (rb, lb) = a, b
+    rots = {k: as_mat(ra.get(k)).to_quaternion().slerp(as_mat(rb.get(k)).to_quaternion(), t) for k in set(ra) | set(rb)}
+    locs = {k: Vector(la.get(k, (0, 0, 0))).lerp(Vector(lb.get(k, (0, 0, 0))), t) for k in set(la) | set(lb)}
+    return rots, locs
+
+
+def pose_track(*keys):
+    """keys: (格, (rots, locs)[, 緩動])。回傳 f(格) → (rots, locs)，相鄰兩個姿勢之間用 blend_pose 內插。"""
+    ks = [(k[0], k[1], k[2] if len(k) > 2 else smooth) for k in keys]
+
+    def at(f):
+        if f <= ks[0][0]:
+            return ks[0][1]
+        for (f0, p0, _e), (f1, p1, e) in zip(ks, ks[1:]):
+            if f <= f1:
+                return blend_pose(p0, p1, e((f - f0) / (f1 - f0)))
+        return ks[-1][1]
+    return at
+
+
 # ───────── 匯出與預覽 ─────────
 def export_glb(path, objects):
     bpy.ops.object.select_all(action='DESELECT')

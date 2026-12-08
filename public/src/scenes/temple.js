@@ -7,16 +7,21 @@
 //   links  [{ box, to }]    走進範圍就切換樓層（樓梯上半段、下半段各一個）
 //   cams   { [level]: { h, back } }   各樓層的跟隨鏡頭高度與後退距離
 //   private（不與其他人同場）、sky、bend、wake（醒來的位置）、onEnter(scene)
+//   board { x, z, ry }   布告欄的位置（引擎代為擺放，並在前方加一個站點）
+// 站點可加 deities（這一站供奉哪些神明，參拜後收進圖鑑）、rite（走到或做完會收到哪張科儀小卡）。
 // 碰撞框可加第 5 個元素指定樓層（省略 = 0 樓，'*' = 所有樓層）。
 import * as THREE from 'three';
-import { bend, patch, CLASSIC } from '../gfx.js';
+import { bend, patch, CLASSIC, box, mat, plaque } from '../gfx.js';
 import { buildCharacter } from '../character.js';
 import { LAMPS } from '../data.js';
 import * as act from '../activities.js';
 import { applyEnv, prop } from '../models.js';
 import * as perform from '../perform.js';
 import { openPractice } from '../practice.js';
+import * as world from '../world.js';
 
+// 表情對應的身體動作（自己與其他信眾共用）
+const EMOTE_ACT = { '👋': 'wave', '👏': 'clap', '🎉': 'cheer', '😊': 'nod', '感恩': 'nod' };
 const NUM = ['①', '②', '③', '④', '⑤', '⑥', '⑦', '⑧', '⑨', '⑩', '⑪', '⑫'];
 const PR = 0.42;      // 角色碰撞半徑
 const SIT_Y = 0.13;   // 坐在蒲團上墊高
@@ -58,6 +63,12 @@ export class TempleScene {
 
     // 站點（含 NPC 交談點）
     this.stations = def.stations.map((s) => ({ ...s, level: s.level || 0 }));
+    if (def.board) {   // 布告欄：近期的日子、殿內供奉、廟方公告
+      const b = def.board, ry = b.ry || 0, side = Math.abs(Math.sin(ry)) > 0.7, o = boardProp(); o.position.set(b.x, this.H(b.x, b.z, 0), b.z); o.rotation.y = ry; scene.add(o);
+      if (!b.placed) { b.placed = true; def.boxes.push(side ? [b.x - 0.3, b.x + 0.3, b.z - 1.3, b.z + 1.3] : [b.x - 1.3, b.x + 1.3, b.z - 0.3, b.z + 0.3]); }
+      this.stations.push({ id: 'board', kind: 'board', title: '布告欄', sub: '近期的日子・殿內供奉・廟方公告', x: b.x + Math.sin(ry) * 1.6, z: b.z + Math.cos(ry) * 1.6, r: 1.4, face: ry + Math.PI, level: 0,
+        info: '這間廟近期有哪些神明聖誕、殿內供奉哪幾位神明，都貼在這裡。成為信眾後，日子快到時會收到提醒。' });
+    }
     this.npcs = (def.npcs || []).map((n) => {
       const ch = buildCharacter(n.look), lv = n.level || 0; ch.group.position.set(n.x, this.H(n.x, n.z, lv), n.z); ch.group.rotation.y = n.rot || 0; scene.add(ch.group);
       this.stations.push({ id: 'npc:' + n.id, kind: 'npc', title: n.name, sub: '點一下可以交談', x: n.x + Math.sin(n.rot || 0) * 1.3, z: n.z + Math.cos(n.rot || 0) * 1.3, r: 1.7, npc: n, quiet: true, level: lv });
@@ -116,7 +127,7 @@ export class TempleScene {
       net.on('join', (m) => { this.addRemote(m.p); this.hud(); game.ui.toast(`${m.p.name} 來到了 ${this.temple.name}`); }),
       net.on('leave', (m) => { this.removeRemote(m.id); this.hud(); }),
       net.on('snap', (m) => { for (const [id, x, z, r, a] of m.p) { const o = this.remotes.get(id); if (o) { o.tx = x; o.tz = z; o.tr = r; [o.lv, o.a] = decode(a); } } }),
-      net.on('emote', (m) => { this.bubble(m.id, m.e); if (m.e === '👋') this.remotes.get(m.id)?.ch.play('wave'); }),
+      net.on('emote', (m) => { this.bubble(m.id, m.e); const a = EMOTE_ACT[m.e], ch = this.remotes.get(m.id)?.ch; if (a && ch?.has(a)) ch.play(a); }),
       net.on('act', (m) => { const o = this.remotes.get(m.id); if (o) m.n === 'bow' ? o.ch.bow() : o.ch.play(m.n); }),
       net.on('lamp', (m) => { if (m.temple === this.temple.id) { this.refreshLamps(); if (m.lamp.name) game.ui.toast(`🪔 ${m.lamp.name} 的${LAMPS.find((l) => l.id === m.lamp.kind)?.name || '燈'}亮起來了`); } }),
       net.on('status', () => this.hud()),
@@ -128,13 +139,15 @@ export class TempleScene {
       this.me.wake(() => { if (this.mode === 'busy') this.mode = 'walk'; });
     }
     this.wakeNext = false;
-    if (def.note) setTimeout(() => game.ui.toast(def.note), 900);
+    if (def.note) this.after(1, () => { if (this.mode === 'intro') this.pendingNote = def.note; else game.ui.toast(def.note); });   // 開場介紹播放中就等播完再說
+    if (!def.private && !this.stations.some((s) => s.rite === 'enter')) this.after(14, () => world.rite(game, 'enter'));
     def.onEnter?.(this);
     this.sceneMusic();
-    if (!game.profile.hintView) { game.profile.hintView = true; game.save(); this.after(5, () => game.ui.toast('👆 拖曳畫面可以轉動視角，雙指或滾輪拉近拉遠，按 🎥 回正')); }
+    if (!game.profile.hintView) { game.profile.hintView = true; game.save(); this.after(5, () => game.ui.toast('👆 拖曳畫面可以轉動視角，雙指或滾輪拉近拉遠，連點兩下回正')); }
     this.guide();
   }
   exit() {
+    this.introEnd?.(); this.seek = null;
     this.offs.forEach((f) => f()); this.offs = []; this.clearRemotes();
     this.timers = []; this.tickers.clear(); perform.clear(this); this.me.release();
     this.game.labels.clear(); this.game.ui.showStation(null); this.game.ui.guide(''); this.game.input.onAction = null; this.game.labelsHidden = false;
@@ -156,7 +169,7 @@ export class TempleScene {
     this.game.labels.remove(o.bub); o.bub = this.game.labels.add('bubble', text); o.bubT = 3.2;
   }
   emote(e) {
-    if (this.mode === 'walk') { if (e === '👋') this.me.play('wave'); else if (e === '🙏') { this.me.bow(); this.game.net.send({ t: 'act', n: 'bow' }); } }
+    if (this.mode === 'walk') { const a = EMOTE_ACT[e]; if (a && this.me.has(a)) { this.me.play(a); this.loose = true; } else if (e === '🙏') { this.me.bow(); this.game.net.send({ t: 'act', n: 'bow' }); } this.idleT = 0; }
     if (this.game.net.online && !this.def.private) this.game.net.send({ t: 'emote', e }); else this.bubble('me', e);
   }
 
@@ -186,7 +199,7 @@ export class TempleScene {
     if (this.done.has(id)) return;
     this.done.add(id); this.refreshRings();
     if (!this.routeDone && this.def.route.length && this.def.route.every((i) => this.done.has(i))) {
-      this.routeDone = true;
+      this.routeDone = true; if (this.mode === 'walk' && this.me.has('cheer')) this.me.play('cheer');
       const p = this.game.profile, st = (p.stamps[this.temple.id] ||= { count: 0, last: 0 });
       st.count++; st.last = Date.now(); this.game.addMerit(100, false);
       setTimeout(() => act.openStamp(this.game, this.temple, st.count), 700);
@@ -194,22 +207,30 @@ export class TempleScene {
     this.guide();
   }
   guide() {
-    const n = this.nextStation();
-    if (!this.def.route.length) return this.game.ui.guide('');
-    if (!n) return this.game.ui.guide(this.routeDone ? '✅ 參拜動線圓滿，可自由走走或從山門離開' : '');
-    this.guideNext = n;
+    if (this.guideTarget()) return;   // 有目標時由每幀更新畫箭頭與距離
+    this.game.ui.guide(this.routeDone ? '✅ 參拜動線圓滿，可自由走走或從山門離開' : '');
   }
+  // 導引箭頭指向哪裡：自己指定要找的神明 ＞ 參拜動線的下一站 ＞ 初心任務的目標
+  guideTarget() {
+    if (this.seek) return { s: this.seek, text: `前往 ${this.seek.title}` };
+    const n = this.nextStation(); if (n) return { s: n, text: `下一站 ${NUM[n.order]} ${n.title}` };
+    const q = this.game.quest?.target(this.temple.id), qs = q && this.stations.find((x) => x.id === q.st);
+    return qs ? { s: qs, text: `🌱 往 ${qs.title}` } : null;
+  }
+  // 從圖鑑或尋神按「帶我去」：把箭頭指向那一站，走到就取消
+  seekTo(id) { const s = this.stations.find((x) => x.id === id); if (!s) return false; this.seek = s; this.guide(); return true; }
 
   // ───────── 站點互動 ─────────
   actionsFor(s) {
     const g = this.game, more = s.more ? s.more(this) : [];
     switch (s.kind) {
-      case 'deity': return [{ label: '🙏 合十參拜', primary: true, fn: () => this.startWorship(s) }, ...more];
-      case 'wash': return [{ label: '💧 淨手淨心', primary: true, fn: () => this.busy(s, async () => { await perform.wash(this); g.ui.toast('雙手洗淨，心也靜下來了'); this.complete(s.id); g.addMerit(3); }) }];
-      case 'lamp': return [{ label: '🪔 點燈祈福', primary: true, fn: () => act.openLamp(g, this.temple, () => { this.complete(s.id); this.busy(s, () => perform.offer(this, 'lotus_lamp')); }) }, { label: '看看燈牆', fn: () => act.openLampWall(g, this.temple) }];
+      case 'deity': return [{ label: '🙏 合十參拜', primary: true, fn: () => this.startWorship(s) }, ...(world.stationDeities(this.temple, s).length ? [{ label: '📖 認識祂', fn: () => world.openShrine(g, this.temple, s) }] : []), ...more];
+      case 'board': return [{ label: '📌 看布告欄', primary: true, fn: () => world.openBoard(g, this.temple) }, { label: '🎬 進場介紹', fn: () => g.intro(this, true) }];
+      case 'wash': return [{ label: '💧 淨手淨心', primary: true, fn: () => this.busy(s, async () => { await perform.wash(this); g.ui.toast('雙手洗淨，心也靜下來了'); this.complete(s.id); g.addMerit(3); world.rite(g, 'wash'); }) }];
+      case 'lamp': return [{ label: '🪔 點燈祈福', primary: true, fn: () => act.openLamp(g, this.temple, () => { this.complete(s.id); world.rite(g, 'lamp'); this.busy(s, () => perform.offer(this, 'lotus_lamp')); }) }, { label: '看看燈牆', fn: () => act.openLampWall(g, this.temple) }];
       case 'chant': return [{ label: '📿 念佛', primary: true, fn: () => this.startPractice(s, 'count') }, { label: '📖 誦心經', fn: () => this.startPractice(s, 'sutra') }, { label: '🧘 靜坐', fn: () => this.startPractice(s, 'sit') }];
-      case 'exit': return [{ label: s.btn || '🗺️ 回到寶島地圖', primary: true, fn: () => g.toMap() }];   // 按鈕文字用 btn；s.label 是引擎掛上去的浮動標籤物件
-      case 'npc': return [{ label: '💬 交談', primary: true, fn: () => { const n = this.npcs.find((x) => x.id === s.npc.id); g.sound.tick(); act.openTalk(g, n.name, n.lines[n.line % n.lines.length], () => { n.line++; }); } }];
+      case 'exit': return [{ label: s.btn || '🗺️ 回到寶島地圖', primary: true, fn: () => { if (!this.def.private) world.rite(g, 'exit'); g.toMap(); } }];   // 按鈕文字用 btn；s.label 是引擎掛上去的浮動標籤物件
+      case 'npc': return [{ label: '💬 交談', primary: true, fn: () => { const n = this.npcs.find((x) => x.id === s.npc.id); g.sound.tick(); if (n.ch.has('nod')) n.ch.play('nod'); act.openTalk(g, n.name, n.lines[n.line % n.lines.length], () => { n.line++; if (n.rite) world.rite(g, n.rite); }); } }];
       case 'auto': return [];
     }
     return more;
@@ -219,7 +240,7 @@ export class TempleScene {
     this.cur = s;
     if (!s) return this.game.ui.showStation(null);
     if (s.kind === 'auto') {
-      if (!this.done.has(s.id)) { this.game.sound.tick(); this.game.ui.toast(`${s.title}｜${s.info}`); this.complete(s.id); }
+      if (!this.done.has(s.id)) { this.game.sound.tick(); this.game.ui.toast(`${s.title}｜${s.info}`); this.complete(s.id); if (s.rite) this.after(3.2, () => world.rite(this.game, s.rite)); if (s.rite === 'incense' && this.me.has('incense')) this.me.play('incense'); }
       return this.game.ui.showStation(null);
     }
     this.game.ui.showStation(s, this.actionsFor(s), this.done.has(s.id));
@@ -249,17 +270,22 @@ export class TempleScene {
   }
   // 三拜完成：鏡頭帶到神像正前方，看祂賜福（背景柔焦）
   blessShot(s) {
-    if (!s.statue || this.focus || this.mode !== 'worship') return;
-    const box = _box.setFromObject(s.statue); if (box.isEmpty()) return;
+    if (this.focus || this.mode !== 'worship') return;
+    const f = this.statueShot(s); if (!f) return;
+    this.focus = f; this.after(3.0, () => { if (this.focus === f) this.focus = null; });
+  }
+  // 神像正前方的特寫機位（from＝從哪個方向看過去，預設是自己站的位置）。找不到沒被擋住的機位就回傳 null
+  statueShot(s, from = this.pos) {
+    if (!s.statue) return null;
+    const box = _box.setFromObject(s.statue); if (box.isEmpty()) return null;
     const V = (x, yy, z) => new THREE.Vector3(x, yy, z), c = box.getCenter(V()), h = box.max.y - box.min.y;
-    const d = V(this.pos.x - c.x, 0, this.pos.z - c.z).normalize(), sd = V(d.z, 0, -d.x), t = c.clone(); t.y -= h * 0.14;   // 看低一點，神像才會落在畫面上半部，不被底部面板蓋住
+    const d = V(from.x - c.x, 0, from.z - c.z).normalize(), sd = V(d.z, 0, -d.x), t = c.clone(); t.y -= h * 0.14;   // 看低一點，神像才會落在畫面上半部，不被底部面板蓋住
     const hit = this.sight(), D = h * 2.05, targets = [[c, h * 0.5], [V(c.x, c.y + h * 0.3, c.z), h * 0.5], [V(c.x, c.y - h * 0.25, c.z), h * 0.5]];
     const at = (side, k, up) => t.clone().addScaledVector(d, D * k).addScaledVector(sd, D * side).add(V(0, h * up, 0));
     let p = null; for (const [side, k, up] of [[0.24, 1, 0.16], [-0.24, 1, 0.16], [0, 1, 0.18], [0.2, 0.8, 0.14], [-0.2, 0.8, 0.14], [0, 0.8, 0.14], [0, 0.65, 0.1]]) { const c2 = at(side, k, up); if (!hit(c2, targets)) { p = c2; break; } }
-    if (!p) return;   // 找不到沒被擋住的機位就維持原本的畫面
+    if (!p) return null;
     let pp = null; for (const [k, up] of [[1.25, 0.2], [1.05, 0.16], [0.85, 0.12]]) { const c2 = at(0, k, up); if (!hit(c2, targets)) { pp = c2; break; } }
-    const f = { p, pp: pp || p, t, tp: V(t.x, t.y - h * 0.22, t.z), fov: 34, range: h * 0.55 };   // 直式畫面的面板比較高，再看低一點
-    this.focus = f; this.after(3.0, () => { if (this.focus === f) this.focus = null; });
+    return { p, pp: pp || p, t, tp: V(t.x, t.y - h * 0.22, t.z), fov: 34, range: h * 0.55, h };   // 直式畫面的面板比較高，再看低一點
   }
   pickView(kind, s) {
     const P = this.portrait, y = this.H(s.x, s.z, s.level), rot = s.face ?? Math.PI, fx = Math.sin(rot), fz = Math.cos(rot), rx = fz, rz = -fx;
@@ -307,12 +333,20 @@ export class TempleScene {
     g.ui.showStation(null); g.ui.guide(''); g.labelsHidden = true; g.sound.qing();
     act.openWorship(g, s, {
       bow: (n) => new Promise((res) => {
-        m.bow(res); say('bow');
-        if (n === 3) { g.sound.bell(); g.profile.stats.pray++; g.addMerit(10, false); this.complete(s.id); this.after(0.6, () => { s.statue?.userData.deity?.bless(); this.blessShot(s); }); } else g.sound.muyu();
+        if (s.rite === 'incense' && m.stance === 'stand' && m.has('incense')) m.play('incense', { then: res }); else m.bow(res);   // 拜天公：雙手舉到額前再拜
+        say('bow');
+        if (n === 3) {
+          g.sound.bell(); g.profile.stats.pray++; g.addMerit(10, false); this.complete(s.id); if (this.seek === s) this.seek = null;
+          this.after(0.6, () => { s.statue?.userData.deity?.bless(); this.blessShot(s); });
+          // 這一殿供奉的神明收進圖鑑；第一次站著拜、跪著拜各有一張科儀小卡
+          const kneel = m.stance === 'kneel';
+          this.after(1.4, () => { world.meet(g, world.stationDeities(this.temple, s)); g.quest.on('pray'); });
+          this.after(5.6, () => world.rite(g, kneel ? 'kneel' : 'bow')); if (s.rite) this.after(9.4, () => world.rite(g, s.rite));
+        } else g.sound.muyu();
       }),
       kneel: (on) => new Promise((res) => m.kneel(on, res)),
-      bwei: () => { say('throw'); return perform.throwBwei(this); },
-      lot: () => perform.shakeLot(this),
+      bwei: () => { say('throw'); this.after(4.5, () => world.rite(g, 'bwei')); return perform.throwBwei(this); },
+      lot: () => { this.after(6, () => world.rite(g, 'lot')); return perform.shakeLot(this); },
       close: () => {
         perform.clear(this);
         const done = () => { this.mode = 'walk'; this.praying = false; g.labelsHidden = false; this.setStation(this.cur, true); this.guide(); };
@@ -327,16 +361,23 @@ export class TempleScene {
     this.resetView(this.orbB);
     this.mode = 'practice'; this.pst = s; this.pos.x = s.x; this.pos.z = s.z; this.rot = s.face ?? Math.PI; this.praying = false;
     this.pview = this.pickView('practice', s);
-    m.sit(true); g.ui.showStation(null); g.ui.guide(''); g.labelsHidden = true; this.sceneMusic(true);
+    g.ui.showStation(null); g.ui.guide(''); g.labelsHidden = true; this.sceneMusic(true);
+    // 右手握槌；念珠掛在左手上自然垂下（不綁死在手腕上，手怎麼動都不會被甩開）。靜坐時槌與念珠放在蒲團旁
     const mallet = m.hold('R', prop('mallet', 0.95), 0, -0.06, 0.02); mallet.rotation.x = Math.PI;
-    const beads = m.hold('L', prop('beads', 0.8), 0, -0.2, 0.02); beads.rotation.x = Math.PI / 2;
+    const beads = m.dangle('L', prop('beads', 0.62), { y: 0.02, z: 0.07, len: 0.2 });
+    const rest = prop('beads', 0.62); rest.position.set(...((p) => [p[0], this.H(p[0], p[1], s.level) + 0.1, p[1]])(this.local(s, 0.5, 0.2))); rest.rotation.y = (s.face ?? Math.PI) + 0.6; rest.visible = false; this.scene.add(rest);
+    let still = tab === 'sit';
+    const pose = () => { m.setUpper(still ? null : 'chant'); mallet.visible = !still; beads.group.visible = !still; rest.visible = still; };
+    mallet.visible = beads.group.visible = false;
+    m.sit(true, () => { if (this.mode === 'practice' && this.pst === s) pose(); });
     openPractice(g, {
       tab,
-      knock: () => m.play('knock', { speed: 1.7, fade: 0.05 }),
-      still: (on) => { this.praying = false; mallet.visible = !on; },
+      knock: () => { if (m.stance === 'sit') m.play('knock', { speed: 1.7, fade: 0.05 }); },
+      still: (on) => { this.praying = false; still = on; if (m.stance === 'sit') pose(); },
+      count: (n) => { g.quest.on('chant', n); if (n === 9) world.rite(g, 'chant'); }, sutra: () => world.rite(g, 'sutra'), sat: () => world.rite(g, 'sit'),
       close: () => {
-        mallet.parent?.remove(mallet); beads.parent?.remove(beads); m.sit(false); this.sceneMusic();
-        this.mode = 'walk'; g.labelsHidden = false; this.setStation(this.cur, true); this.guide();
+        mallet.parent?.remove(mallet); beads.remove(); this.scene.remove(rest); this.sceneMusic(); g.labelsHidden = false;
+        this.mode = 'busy'; m.sit(false, () => { if (this.mode === 'busy') { this.mode = 'walk'; this.setStation(this.cur, true); this.guide(); } });
       },
     });
   }
@@ -389,9 +430,13 @@ export class TempleScene {
       this.setStation(best);
     }
     this.moving = moving;
+    // 站著發呆久了會換個小動作（左右張望、伸伸手），不會一直是同一個呼吸循環
+    if (this.mode === 'walk' && !moving && !this.praying) { if ((this.idleT = (this.idleT || 0) + dt) > (this.idleN ||= 8)) { this.idleT = 0; this.idleN = 9 + Math.random() * 8; if (this.me.has('idle2')) { this.me.play('idle2', { fade: 0.3 }); this.loose = true; } } } else this.idleT = 0;
+    if (moving && this.loose) { this.loose = false; this.me.release(); }   // 一動起來就收掉發呆或打招呼的動作，改播走路
     const m = this.me, gy = this.H(pos.x, pos.z); this.y += (gy - this.y) * Math.min(1, dt * 16);
     const y = this.y, sitting = m.stance === 'sit';
-    m.group.position.set(pos.x, y + (sitting ? SIT_Y : 0), pos.z); m.group.rotation.y = this.rot; m.update(dt, moving, this.praying);
+    this.sitY = (this.sitY || 0) + ((sitting ? SIT_Y : 0) - (this.sitY || 0)) * Math.min(1, dt * 7);
+    m.group.position.set(pos.x, y + this.sitY, pos.z); m.group.rotation.y = this.rot; m.update(dt, moving, this.praying);
     this.meLabel.pos.set(pos.x, y + 1.85, pos.z);
     if (this.bub) { this.bub.pos.set(pos.x, y + 2.35, pos.z); if ((this.bubT -= dt) <= 0) { game.labels.remove(this.bub); this.bub = null; } }
     // 雙手捧著的東西（籤筒、蓮花燈）跟著兩手中點走
@@ -415,7 +460,7 @@ export class TempleScene {
       if (o.bub) { o.bub.pos.set(o.x, oy + 2.35, o.z); if ((o.bubT -= dt) <= 0) { game.labels.remove(o.bub); o.bub = null; } }
     }
     // NPC
-    for (const n of this.npcs) n.ch.update(dt, false, false);
+    for (const n of this.npcs) { n.ch.update(dt, false, false); if ((n.idleT = (n.idleT ?? Math.random() * 8) + dt) > 13) { n.idleT = Math.random() * 4; if (n.ch.has('idle2')) n.ch.play('idle2', { fade: 0.3 }); } }
     for (const w of this.wanderers) {
       const [tx, tz, pause] = w.path[w.i]; const dx = tx - w.x, dz = tz - w.z, d = Math.hypot(dx, dz);
       let walking = false;
@@ -439,7 +484,7 @@ export class TempleScene {
         const under = f.foot && f.top && inBox(cpos.x, cpos.z, f.foot, 0.6) && cpos.y < f.top * 0.5;
         if (!under) {
           if (f.box && !worship && !practice) inside = inBox(pos.x, pos.z, f.box);
-          if (!inside && f.foot && f.top) inside = segBox(cpos, head, f.foot, f.top * 0.8);
+          if (!inside && f.foot && f.top && this.mode !== 'intro') inside = segBox(cpos, head, f.foot, f.top * 0.8);   // 開場運鏡要看到完整的屋頂
         }
       }
       const target = inside ? (CLASSIC ? 0.08 : 0.035) : 1;   // 新畫風的屋瓦較亮，淡出時要更透明才不會像蒙一層霧 if (Math.abs(f.v - target) < 0.002) continue;
@@ -451,9 +496,10 @@ export class TempleScene {
       }
     }
     // 站點光圈
-    const pulse = 0.5 + 0.5 * Math.sin(this.t * 4), hideRings = worship || practice;
+    const pulse = 0.5 + 0.5 * Math.sin(this.t * 4), hideRings = worship || practice || this.mode === 'intro';
     for (const s of this.stations) s.ring.material.opacity = (s.baseOp ?? 0.5) * (s.baseOp > 0.9 ? 0.6 + 0.4 * pulse : 1) * (hideRings ? 0 : 1);
-    this.beacon.visible = !hideRings && !!this.nextStation();
+    const gt = this.mode === 'intro' ? null : this.guideTarget();
+    this.beacon.visible = !hideRings && !!gt; if (gt) this.beacon.position.set(gt.s.x, gt.s.y, gt.s.z);
     this.arrow.position.y = 3.2 + Math.sin(this.t * 3) * 0.3; this.arrow.rotation.y = this.t * 2;
 
     // 鏡頭
@@ -495,13 +541,14 @@ export class TempleScene {
     const half = worship || practice ? 16 : 40;
     if (this.sunHalf !== half) { this.sunHalf = half; const sc = this.sun.shadow.camera; sc.left = sc.bottom = -half; sc.right = sc.top = half; sc.updateProjectionMatrix(); }
     // 神龕燈
-    if (worship && this.wst.look) { const l = this.wst.look; this.altar.position.set(l[0] - fx * 3.2, l[1] + 1.0, l[2] - fz * 3.2); }
-    const lit = worship && !!this.wst.statue && !!this.wst.look, kl = Math.min(1, dt * 3);
+    const ls = worship ? this.wst : this.showcase, lf = ls?.face ?? Math.PI, lx = Math.sin(lf), lz = Math.cos(lf);
+    if (ls?.look) { const l = ls.look; this.altar.position.set(l[0] - lx * 3.2, l[1] + 1.0, l[2] - lz * 3.2); }
+    const lit = !!ls?.statue && !!ls.look, kl = Math.min(1, dt * 3);
     this.altar.intensity += ((lit ? 4 : 0) - this.altar.intensity) * kl;
     if (lit) {
-      const l = this.wst.look, rx = fz, rz = -fx, sgn = (this.wview?.side ?? 0.9) >= 0 ? -1 : 1;   // 主光打在鏡頭的另一側，臉上才有明暗
-      this.key.position.set(l[0] - fx * 5.2 + rx * 3.0 * sgn, l[1] + 2.3, l[2] - fz * 5.2 + rz * 3.0 * sgn); this.key.target.position.set(l[0], l[1] - 0.5, l[2]);
-      this.rimL.position.set(l[0] + fx * 1.0 - rx * 1.6 * sgn, l[1] + 3.0, l[2] + fz * 1.0 - rz * 1.6 * sgn); this.rimL.target.position.set(l[0], l[1], l[2]);
+      const l = ls.look, rx = lz, rz = -lx, sgn = (worship ? this.wview?.side ?? 0.9 : 0.9) >= 0 ? -1 : 1;   // 主光打在鏡頭的另一側，臉上才有明暗
+      this.key.position.set(l[0] - lx * 5.2 + rx * 3.0 * sgn, l[1] + 2.3, l[2] - lz * 5.2 + rz * 3.0 * sgn); this.key.target.position.set(l[0], l[1] - 0.5, l[2]);
+      this.rimL.position.set(l[0] + lx * 1.0 - rx * 1.6 * sgn, l[1] + 3.0, l[2] + lz * 1.0 - rz * 1.6 * sgn); this.rimL.target.position.set(l[0], l[1], l[2]);
     }
     this.key.intensity += ((lit ? 11 : 0) - this.key.intensity) * kl; this.rimL.intensity += ((lit ? 8 : 0) - this.rimL.intensity) * kl;
     this.key.shadow.autoUpdate = this.key.intensity > 0.5; if (this.key.shadow.autoUpdate) this.key.shadow.needsUpdate = true;
@@ -514,10 +561,12 @@ export class TempleScene {
     this.me.xrayOn?.(!practice);
 
     // 導引
-    const n = this.nextStation();
-    if (n && this.mode === 'walk') {
-      const dx = n.x - pos.x, dz = n.z - pos.z, d = Math.hypot(dx, dz), cy = Math.cos(this.orbA.yaw), sy = Math.sin(this.orbA.yaw), deg = (Math.atan2(dx * cy - dz * sy, -(dx * sy + dz * cy)) * 180) / Math.PI;
-      game.ui.guide(`下一站 ${NUM[n.order]} ${n.title}`, d > n.r ? `${Math.round(d)} 公尺` : '到了', deg);
+    if (this.mode === 'walk') {
+      if (gt) {
+        const n = gt.s, dx = n.x - pos.x, dz = n.z - pos.z, d = Math.hypot(dx, dz), cy = Math.cos(this.orbA.yaw), sy = Math.sin(this.orbA.yaw), deg = (Math.atan2(dx * cy - dz * sy, -(dx * sy + dz * cy)) * 180) / Math.PI;
+        game.ui.guide(gt.text, d > n.r ? `${Math.round(d)} 公尺` : '到了', n.level !== this.level ? null : deg); this.guided = true;
+        if (this.seek === n && d < n.r * 0.8) { this.seek = null; }
+      } else if (this.guided) { this.guided = false; this.guide(); }
     }
   }
 }
@@ -525,6 +574,17 @@ const _a = new THREE.Vector3(), _b = new THREE.Vector3(), _c = new THREE.Vector3
 const _e = new THREE.Vector3(), _f = new THREE.Vector3(), _g = new THREE.Vector3(), _h = new THREE.Vector3(), _ax = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0);
 const _q = new THREE.Quaternion(), _q2 = new THREE.Quaternion(), _ray = new THREE.Raycaster(), _rd = new THREE.Vector3(), _box = new THREE.Box3();
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+// 布告欄：兩根木柱、小屋簷、貼著幾張公告的木板（正面朝 +z）
+function boardProp() {
+  const g = new THREE.Group(), wood = mat(0x7a4a2c), roof = mat(0x9c2a22), paper = [0xfff6e0, 0xffe2a8, 0xfbd0c4, 0xfff6e0];
+  for (const sx of [-1, 1]) g.add(box(0.16, 2.3, 0.16, wood, 1.12 * sx, 1.15, 0));
+  g.add(box(2.1, 1.25, 0.08, mat(0xd9b98a), 0, 1.3, 0), box(2.24, 0.1, 0.12, wood, 0, 0.64, 0), box(2.24, 0.1, 0.12, wood, 0, 1.96, 0));
+  g.add(box(2.8, 0.1, 0.62, roof, 0, 2.36, 0), box(2.5, 0.1, 0.34, roof, 0, 2.46, 0));
+  paper.forEach((c, i) => { const p = box(0.4, 0.52 - (i % 2) * 0.1, 0.02, mat(c), -0.72 + i * 0.48, 1.22 + (i % 2) * 0.06, 0.05); p.rotation.z = (i - 1.5) * 0.03; g.add(p); });
+  const pl = plaque('布告欄', { w: 1.1, h: 0.34, bg: '#7a1f1a' }); pl.position.set(0, 2.14, 0.12); g.add(pl);
+  g.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
+  return g;
+}
 // 線段 a→b 是否穿過一棟建築的體積（foot＝[x0,x1,z0,z1]，高度 0～top）
 function segBox(a, b, ft, top) {
   let t0 = 0, t1 = 1;

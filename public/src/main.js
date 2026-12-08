@@ -11,6 +11,8 @@ import * as act from './activities.js';
 import * as models from './models.js';
 import { openJournal, checkReminder } from './practice.js';
 import { createFx } from './fx.js';
+import * as world from './world.js';
+import { playIntro } from './intro.js';
 
 const canvas = document.getElementById('game');
 const mobile = matchMedia('(pointer: coarse)').matches || Math.min(innerWidth, innerHeight) < 560;
@@ -24,7 +26,7 @@ await models.preload(['pilgrim', 'props', 'kit']);   // 角色與道具模型先
 
 const fade = document.getElementById('fade');
 const game = {
-  canvas, renderer, fx, mobile, profile: loadProfile(), scene: null, entered: false, labelsHidden: false, temples: new Map(),
+  canvas, renderer, fx, mobile, world, profile: loadProfile(), scene: null, entered: false, labelsHidden: false, temples: new Map(),
   save() { saveProfile(this.profile); },
   addMerit(n, toast = true) { this.profile.merit += n; this.save(); this.ui.refreshMe(); if (toast) this.ui.toast(`功德 +${n}`); },
   setScene(s) { if (this.scene && this.entered) this.scene.exit(); this.scene = s; this.entered = true; resize(); s.enter(); },
@@ -39,10 +41,11 @@ const game = {
         this.home = new TempleScene(this, def, { id: 'home', name: def.name });
       }
       this.home.setLook(); this.home.wakeNext = wake; this.setScene(this.home);
+      setTimeout(() => { if (this.scene === this.home) world.remind(this); }, 5200);
     });
   },
   openJournal() { openJournal(this); },
-  toMap() { if (this.scene === this.map && this.entered) return; this.sound.whoosh(); this.transition(() => { this.map.setLook(); this.setScene(this.map); }); },
+  toMap() { if (this.scene === this.map && this.entered) return; this.sound.whoosh(); this.transition(() => { this.map.setLook(); this.setScene(this.map); this.quest.on('map'); }); },
   enterTemple(id) {
     const t = templeById(id); if (!t || !this.net.isUnlocked(t)) return;
     this.sound.bell();
@@ -52,9 +55,11 @@ const game = {
         const def = t.scene === 'longshan' ? (await import('./temples/longshan.js')).buildLongshan() : (await import('./temples/generic.js')).buildGeneric(t);
         sc = new TempleScene(this, def, t); this.temples.set(id, sc);
       }
-      sc.setLook(); this.setScene(sc);
+      sc.setLook(); this.setScene(sc); this.quest.on('temple'); playIntro(this, sc);
     });
   },
+  // 進廟的開場介紹（每間廟每次開啟只自動播一次；布告欄可以重看）
+  intro(sc, force = false) { playIntro(this, sc, force); },
   openPassport() { act.openPassport(this); },
   openTempleList() { act.openTempleList(this); },
   openCreator(first = false) {
@@ -100,6 +105,7 @@ game.input = new Input(document.getElementById('joy'));
 game.labels = new Labels(document.getElementById('labels'));
 game.net = new Net(game.profile);
 game.ui = new UI(game);
+game.quest = world.makeQuest(game);
 game.map = new MapScene(game);
 game.scene = game.map; // 首頁以地圖當背景
 game.net.connect();
@@ -126,6 +132,7 @@ const clock = new THREE.Clock(), labelsRoot = document.getElementById('labels');
 function frame() {
   requestAnimationFrame(frame);
   const dt = Math.min(0.05, clock.getDelta()), s = game.scene; if (!s) return;
+  game.viewer?.render(dt);   // 圖鑑裡的 3D 神像：先畫在角落、貼到卡片上，接著才畫主畫面蓋過去
   s.update(dt); models.tickDeities(dt, s.scene); fx.render(s.scene, s.camera, s.lens);
   labelsRoot.style.visibility = game.labelsHidden ? 'hidden' : '';
   game.labels.update(s.camera, W, H);

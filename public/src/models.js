@@ -200,7 +200,7 @@ function animator(root, clips) {
     for (const L of [up, lo]) if (e.action === L.shot) { const cb = L.done; L.done = null; if (!L.hold) L.shot = null; cb?.(); }
   });
   return {
-    mixer, has: (n) => !!byName[n],
+    mixer, has: (n) => !!byName[n], clip: (n) => byName[n], add(c) { byName[c.name] = c; },
     // 設定底層循環動作（沒有單次動作在播時才生效）
     base(upper, lower = upper, t) { if (!up.shot) up.fade(upper, t); if (!lo.shot) lo.fade(lower, t); },
     // 播單次動作。o.layer：'both'（預設）或 'upper'；o.hold 停在最後一格直到 release()；o.repeat 重複次數
@@ -217,6 +217,24 @@ function animator(root, clips) {
     get busy() { return !!up.shot; },
     update(dt) { mixer.update(dt); },
   };
+}
+
+// 取一段動作的第一格做成靜止姿勢（模型裡還沒有對應的循環動作時當替代）
+const hold0 = (name, clip) => new THREE.AnimationClip(name, 1, clip.tracks.map((t) => { const n = t.getValueSize(), v = Array.from(t.values.slice(0, n)); return new t.constructor(t.name, [0, 1], [...v, ...v]); }));
+// 把道具轉成「掛著」的方向：環圈立起來、穗子朝下、圈的最高點在原點（念珠原本是斜躺著的）
+const DOWN = new THREE.Vector3(0, -1, 0), _p = new THREE.Vector3(), _q = new THREE.Vector3(), _w = new THREE.Vector3();
+function hangRig(obj) {
+  const pts = []; obj.updateMatrixWorld(true);
+  obj.traverse((o) => { const a = o.geometry?.attributes?.position; if (!a) return; for (let i = 0; i < a.count; i += 3) pts.push(new THREE.Vector3().fromBufferAttribute(a, i).applyMatrix4(o.matrixWorld)); });
+  const g = new THREE.Group(); g.add(obj); if (pts.length < 8) return g;
+  let my = 0, mz = 0; for (const v of pts) { my += v.y; mz += v.z; } my /= pts.length; mz /= pts.length;
+  let syy = 0, szz = 0, syz = 0; for (const v of pts) { const y = v.y - my, z = v.z - mz; syy += y * y; szz += z * z; syz += y * z; }
+  const a = 0.5 * Math.atan2(2 * syz, szz - syy), uy = Math.sin(a), uz = Math.cos(a);   // 圈面在 yz 平面上的主軸方向
+  let lo = 0, hi = 0; for (const v of pts) { const t = (v.y - my) * uy + (v.z - mz) * uz; lo = Math.min(lo, t); hi = Math.max(hi, t); }
+  const sgn = hi > -lo ? 1 : -1, top = sgn > 0 ? -lo : hi;   // 伸得比較遠的那一端是穗子，另一端是圈頂
+  obj.position.set(0, -my, -mz);
+  g.quaternion.setFromUnitVectors(new THREE.Vector3(0, uy * sgn, uz * sgn), DOWN);
+  const out = new THREE.Group(); g.position.y = -top * obj.scale.x; out.add(g); return out;
 }
 
 let xrayMat = null;
@@ -237,15 +255,18 @@ export function makePilgrim(lookIn = {}) {
     else if (o.visible) o.material = tripoMaterial(o.material, nm.startsWith('hair_') ? 'head' : nm.startsWith('hat_') ? 'hat' : nm === 'body_0' ? 'top' : 'body', look);
   });
   const an = animator(root, src.animations);
-  let stance = 'stand';   // stand｜kneel｜sit
+  if (!an.has('chant') && an.has('knock')) an.add(hold0('chant', an.clip('knock')));
+  let stance = 'stand', upper = null;   // stand｜kneel｜sit；upper：坐姿時上半身的底層動作
+  const dangles = [];
   const ghosts = [];
   const bones = { L: root.getObjectByName('hand_L'), R: root.getObjectByName('hand_R'), head: root.getObjectByName('head') };
   const api = {
     group, look, bones,
     update(dt, moving, praying) {
       if (stance === 'stand') { const b = moving ? 'walk' : praying ? 'pray' : 'idle'; an.base(b, b); }
-      else an.base(stance === 'sit' && !praying ? 'sit' : stance === 'sit' ? 'pray' : 'kneel', stance);
+      else an.base(stance === 'sit' && !praying ? (upper || 'sit') : stance === 'sit' ? 'pray' : 'kneel', stance);
       an.update(dt);
+      for (const d of dangles) d.update(dt);
     },
     // 禮拜：站著是合十鞠躬，跪著是叩首
     bow(then) { an.play(stance === 'kneel' ? 'kowtow' : 'bow', { then }); },
@@ -257,14 +278,41 @@ export function makePilgrim(lookIn = {}) {
       if (on && stance !== 'kneel') { an.release(); an.play('kneel_in', { then: () => { stance = 'kneel'; then?.(); } }); }
       else if (!on && stance === 'kneel') { stance = 'stand'; an.release(); an.play('kneel_out', { then }); } else then?.();
     },
-    sit(on) { stance = on ? 'sit' : 'stand'; an.release(); },
+    // 坐下／起身：模型裡有過場動作就播，沒有就直接換姿勢
+    sit(on, then) {
+      if (on && stance !== 'sit') { an.release(); if (an.has('sit_in')) an.play('sit_in', { then: () => { stance = 'sit'; then?.(); } }); else { stance = 'sit'; then?.(); } }
+      else if (!on && stance === 'sit') { stance = 'stand'; upper = null; an.release(); if (an.has('sit_out')) an.play('sit_out', { fade: 0.1, then }); else then?.(); }
+      else then?.();
+    },
+    // 坐姿時上半身的底層動作（念佛時是 chant：左手立掌、右手持槌）；null＝雙手放腿上
+    setUpper(name) { upper = name && an.has(name) ? name : null; },
+    has: (n) => an.has(n),
     // 直接設定姿勢（同步其他信眾時用，不播過場）
-    setStance(s) { if (stance !== s) { stance = s; an.release(); } },
+    setStance(s) { if (stance !== s) { stance = s; upper = null; an.release(); } },
     wake(then) { stance = 'stand'; an.play('wake', { fade: 0, then }); },
     get stance() { return stance; },
     // 把道具掛到手上（座標為手腕的世界軸向偏移）
     hold(side, obj, x = 0, y = -0.08, z = 0.05) { obj.parent?.remove(obj); obj.position.set(x, y, z); obj.rotation.set(0, 0, 0); bones[side].add(obj); return obj; },
     handPos(side, out = new THREE.Vector3()) { return bones[side].getWorldPosition(out); },
+    // 掛在手上、受重力垂下的道具（念珠）：只跟著手的位置走，不跟著手腕轉，手一動會輕輕擺盪再停下來。
+    // 回傳 { group, remove() }；x、y、z 是相對手腕的偏移（角色座標：x 左、y 上、z 前）
+    dangle(side, obj, o = {}) {
+      const pivot = hangRig(obj), bob = new THREE.Vector3(), vel = new THREE.Vector3(), L = o.len ?? 0.22; let init = false;
+      pivot.traverse((c) => { c.userData.keep = true; }); group.add(pivot);
+      const d = { group: pivot,
+        update(dt) {
+          bones[side].updateWorldMatrix(true, false);
+          group.worldToLocal(_p.setFromMatrixPosition(bones[side].matrixWorld)); _p.x += o.x || 0; _p.y += o.y || 0; _p.z += o.z || 0;
+          _q.copy(_p); _q.y -= L;
+          if (!init) { bob.copy(_q); init = true; }
+          const k = Math.min(dt, 0.034);
+          vel.addScaledVector(_w.copy(_q).sub(bob), 80 * k); vel.multiplyScalar(Math.exp(-7 * k)); bob.addScaledVector(vel, k);
+          _w.copy(bob).sub(_p); if (_w.y > -0.05) _w.y = -0.05; _w.normalize();
+          pivot.position.copy(_p); pivot.quaternion.setFromUnitVectors(DOWN, _w);
+        },
+        remove() { const i = dangles.indexOf(d); if (i >= 0) dangles.splice(i, 1); group.remove(pivot); } };
+      dangles.push(d); return d;
+    },
     // 透視輪廓：角色被柱子、牆、供桌擋住時，仍看得到一個淡淡的剪影（只給玩家自己用）
     // 坐在蒲團上時腿本來就陷在墊子裡，輪廓會透出來變成一塊白影，所以修行時關掉
     xrayOn(on) { if (ghosts.length && ghosts[0].visible !== on) for (const g of ghosts) g.visible = on; },
