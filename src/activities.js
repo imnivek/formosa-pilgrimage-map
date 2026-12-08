@@ -179,7 +179,7 @@ export function openWorship(g, s, api) {
   const offerBtn = api.offer ? h('button', { class: 'btn', on: { click: openOfferPicker } }, '🍊 獻供品') : null;
   const extra = [offerBtn, talkBtn].filter(Boolean);
   if (s.extras?.includes('bwei')) extra.push(h('button', { class: 'btn', on: { click: () => lock(toss) } }, '🌙 擲筊'));
-  if (s.extras?.includes('lot')) extra.push(h('button', { class: 'btn', on: { click: () => lock(async () => {
+  if (s.extras?.includes('lot')) extra.unshift(h('button', { class: 'btn gold', on: { click: () => lock(async () => {
     say('在心中默念姓名、生日、住址，以及想請示的一件事……');
     const no = await api.lot(); say(`抽到第 ${no} 籤，擲筊請示是不是這一支……`); await wait(900);
     const k = await api.bwei();
