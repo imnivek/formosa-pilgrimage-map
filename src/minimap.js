@@ -1,5 +1,6 @@
 // 廟宇小地圖 HUD、全廟互動導覽大地圖與避障 A* 自動尋路系統
 import { h } from './ui.js';
+import { tr } from './i18n.js';
 
 const NUM = ['①', '②', '③', '④', '⑤', '⑥', '⑦', '⑧', '⑨', '⑩', '⑪', '⑫'];
 
@@ -233,7 +234,7 @@ export function drawTempleMap(canvas, sc, opts = {}) {
       ctx.font = '700 10.5px "PingFang TC","Noto Sans TC",sans-serif';
       ctx.fillStyle = 'rgba(255, 248, 234, 0.88)';
       ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-      ctx.fillText(label, rx + rw * 0.5, rz + rh * 0.5);
+      ctx.fillText(tr(label), rx + rw * 0.5, rz + rh * 0.5);
     }
   };
   const drawPool = (x0, x1, z0, z1, label = '') => {
@@ -253,7 +254,7 @@ export function drawTempleMap(canvas, sc, opts = {}) {
     if (full && label) {
       ctx.font = '700 10px "PingFang TC",sans-serif'; ctx.fillStyle = '#fff';
       ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-      ctx.fillText(label, rx + rw * 0.5, rz + rh * 0.5);
+      ctx.fillText(tr(label), rx + rw * 0.5, rz + rh * 0.5);
     }
   };
 
@@ -284,8 +285,8 @@ export function drawTempleMap(canvas, sc, opts = {}) {
     if (full) {
       ctx.font = '700 11px "PingFang TC",sans-serif'; ctx.fillStyle = 'rgba(122, 82, 46, 0.55)';
       ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-      ctx.fillText('— 中 庭 —', mx(0), mz(19.0));
-      ctx.fillText('— 廟 埕 —', mx(0), mz(45.5));
+      ctx.fillText(tr('— 中 庭 —'), mx(0), mz(19.0));
+      ctx.fillText(tr('— 廟 埕 —'), mx(0), mz(45.5));
     }
   } else {
     // 通用行宮與禪修空間：以暖色建築牆體與屋簷繪製
@@ -372,7 +373,10 @@ export function drawTempleMap(canvas, sc, opts = {}) {
         ctx.font = `${isHover || isTarget ? '700 12px' : '600 10.5px'} "PingFang TC","Noto Sans TC",sans-serif`;
         ctx.textAlign = 'center';
         ctx.textBaseline = 'top';
-        const txt = s.title.replace(/（.*?）/g, '');
+        let txt = tr(s.title).replace(/\s*[（(].*?[）)]/g, '');
+        // 外語標題比較長：沒被點選時只留前半段，太長再截短，免得地圖上的字疊在一起
+        if (!(isHover || isTarget) && txt.length > 20) txt = txt.split(' · ')[0];
+        if (!(isHover || isTarget) && txt.length > 20) txt = txt.slice(0, 19).trimEnd() + '…';
         const tw = ctx.measureText(txt).width + 8;
         ctx.fillStyle = isHover || isTarget ? 'rgba(138, 28, 22, 0.92)' : 'rgba(255, 248, 234, 0.88)';
         ctx.beginPath();
@@ -432,7 +436,7 @@ export function drawTempleMap(canvas, sc, opts = {}) {
     ctx.font = '700 11px "PingFang TC",sans-serif';
     ctx.fillStyle = 'rgba(74, 44, 26, 0.55)';
     ctx.textAlign = 'right';
-    ctx.fillText('▲ 內殿方向', cw - 10, 16);
+    ctx.fillText(tr('▲ 內殿方向'), cw - 10, 16);
   }
 
   ctx.restore();

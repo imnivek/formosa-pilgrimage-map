@@ -36,7 +36,8 @@ export function showLot(g, temple, n) {
           h('span', { class: 'scroll-seal' }, lot.level),
         ),
         h('h3', { class: 'sc-title' }, lot.title),
-        h('div', { class: 'sc-poem' }, lines.map((ln) => h('span', {}, ln))),
+        h('div', { class: 'sc-poem', 'data-notr': '' }, lines.map((ln) => h('span', {}, ln))),   // 籤詩保留原文
+        h('p', { class: 'sc-poem-tr' }, lot.poem),                                              // 外語介面才顯示的譯文
         h('div', { class: 'sc-adv' }, h('b', {}, '【神明解曰】'), h('span', {}, lot.advice)),
         luckMeters(lot.level),
       ),
@@ -62,7 +63,7 @@ export function openReading(g, rec) {
     body: h('div', {},
       h('div', { class: 'scroll-paper mini' },
         h('div', { class: 'scroll-head' }, h('span', { class: 'sc-no' }, `第 ${rec.n} 籤・${rec.title}`), h('span', { class: 'scroll-seal sm' }, rec.level)),
-        h('p', { class: 'poem' }, lot.poem),
+        h('p', { class: 'poem', 'data-notr': '' }, lot.poem), h('p', { class: 'sc-poem-tr' }, lot.poem),
         h('p', { class: 'adv' }, '解曰：' + lot.advice),
       ),
       bubble,
