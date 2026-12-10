@@ -72,7 +72,7 @@ const game = {
       creator.setLook(this.profile.look); document.getElementById('creator').classList.remove('hidden');
       act.setupCreator(this, () => creator.setLook(this.profile.look), () => {
         this.save(); this.net.hello(); document.getElementById('creator').classList.add('hidden');
-        if (first || !back || back === creator || back === this.map) return this.toMap();
+        if (first || !back || back === creator) return this.toHome(true);
         this.transition(() => { back.setLook?.(); this.setScene(back); });
       });
     });
@@ -137,7 +137,7 @@ document.getElementById('btn-start').onclick = () => {
   if (game.soundscape.mode !== 'auto') game.soundscape.setMode(game.soundscape.mode);
   document.getElementById('title').classList.add('hidden');
   if (!game.profile.name) game.openCreator(true);
-  else game.toMap(); // 地圖置於最外層，進場直達臺灣 20 大宮廟朝聖地圖
+  else game.toHome(true); // 進遊戲起始點回到個人禪房，頂部可一鍵切換臺灣地圖
 };
 addEventListener('pointerdown', () => game.sound.ensure(), { once: true });
 
