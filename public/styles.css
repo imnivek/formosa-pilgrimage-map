@@ -686,3 +686,12 @@ body.walking .temple-dock { opacity: .62; }
 
 
 
+
+/* ───────── 多語：英文、韓文不用中文那種拉開的字距，長字可斷行 ───────── */
+:lang(en), :lang(ko) { letter-spacing: normal !important; }
+:lang(en) .card, :lang(en) .sheet, :lang(en) .toast, :lang(ko) .card, :lang(ko) .sheet, :lang(ko) .toast { overflow-wrap: anywhere; }
+:lang(en) .hud-btns .m-lb, :lang(en) .temple-dock .m-lb, :lang(en) .hud-btns button > span:last-of-type, :lang(en) .temple-dock button > span:last-of-type { font-size: 9.5px; }
+/* 籤詩：原文照舊，外語介面在下面多一行譯文 */
+.sc-poem-tr { display: none; margin: 6px 0 2px; font: 500 13.5px/1.6 var(--sans, sans-serif); font-style: italic; color: #6b4a34; text-align: center; }
+:lang(en) .sc-poem-tr, :lang(ja) .sc-poem-tr, :lang(ko) .sc-poem-tr { display: block; }
+:lang(ja) .sc-poem-tr { font-style: normal; }

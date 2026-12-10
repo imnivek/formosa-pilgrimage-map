@@ -2,6 +2,7 @@
 // 功能對照「念佛助手」公開介紹的實用項目：多種修持模式、佛號選擇、每日目標、自動記錄、功課紀錄（日／月／年，可手動增刪改）、
 // 迴向與分享、提醒、寶殿（累積功課解鎖佛菩薩像）。全部存在這台裝置的瀏覽器；帳號同步與「集氣共修牆」需要後端，尚未建置。
 import { h } from './ui.js';
+import { tr } from './i18n.js';
 import { HEART_SUTRA } from './data.js';
 
 export const MANTRAS = ['南無阿彌陀佛', '阿彌陀佛', '南無觀世音菩薩', '南無地藏王菩薩', '南無本師釋迦牟尼佛', '南無藥師琉璃光如來', '南無大勢至菩薩', '嗡嘛呢唄美吽'];
@@ -55,7 +56,7 @@ export function checkReminder(g) {
   p.lastRemind = t; g.save();
   const msg = `📿 功課提醒：今天念了 ${n} / ${p.goal} 聲`;
   g.ui.toast(msg); g.sound.qing();
-  try { if (window.Notification?.permission === 'granted') new Notification('寶島神明朝聖地圖', { body: msg }); } catch { /* 不支援通知 */ }
+  try { if (window.Notification?.permission === 'granted') new Notification(tr('寶島神明朝聖地圖'), { body: tr(msg) }); } catch { /* 不支援通知 */ }
 }
 
 // ───────── 修行面板（疊在 3D 場景上，看得到自己盤坐敲木魚） ─────────
@@ -154,7 +155,7 @@ export function openPractice(g, host) {
     const text = h('textarea', { class: 'inp p-ta', rows: 4, value: p.dedic });
     const share = async () => {
       const msg = `${text.value}\n\n— 今日功課：${p.mantra} ${todayCount(g)} 聲（寶島神明朝聖地圖）`;
-      try { if (navigator.share) await navigator.share({ text: msg }); else { await navigator.clipboard.writeText(msg); g.ui.toast('迴向文已複製，可以貼到想分享的地方'); } } catch { /* 使用者取消 */ }
+      try { if (navigator.share) await navigator.share({ text: tr(msg) }); else { await navigator.clipboard.writeText(tr(msg)); g.ui.toast('迴向文已複製，可以貼到想分享的地方'); } } catch { /* 使用者取消 */ }
     };
     g.ui.modal({ title: '迴向', lead: `本次念佛 ${session} 聲，今日累計 ${todayCount(g)} 聲。功課已自動存好。`, body: h('div', {}, text, h('p', { class: 'note' }, '迴向文可以改成自己的話，下次會沿用。')),
       actions: [{ label: '📤 分享', keep: true, fn: () => { share(); return false; } }, { label: '🙏 圓滿', primary: true, fn: () => { p.dedic = text.value.trim().slice(0, 300) || DEDICATION; g.sound.qing(); setTimeout(close, 50); } }] });

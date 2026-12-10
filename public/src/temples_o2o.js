@@ -1,6 +1,6 @@
 // 臺灣前 20 大廟宇 O2O 朝聖資料（四語名稱・觀光客交通・建築平面圖・文化史跡・Google Maps 導航）
 import { h } from './ui.js';
-import { t, pick, getLang } from './i18n.js';
+import { t, pick, getLang, reg } from './i18n.js';
 
 export const REGIONS = [
   { id: 'all',     key: 'map_all',     center: [-0.4, 1.6], dist: null },
@@ -12,7 +12,7 @@ export const REGIONS = [
 ];
 
 // 簡潔建立四語物件
-const L = (zh, en, ja, ko) => ({ 'zh-TW': zh, en, ja, ko });
+const L = (zh, en, ja, ko) => reg({ 'zh-TW': zh, en, ja, ko });
 
 // 平面圖殿堂物件產生器
 const H = (name, deity, desc, row, span = 2) => ({ name, deity, desc, row, span });

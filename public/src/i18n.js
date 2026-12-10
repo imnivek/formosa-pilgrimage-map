@@ -304,27 +304,258 @@ const DICT = {
 };
 
 let currentLang = 'zh-TW';
+const ZH = 'zh-TW', HAN = /[㐀-鿿]/;
+
+// ─────────────────────────────────────────────────────────────────────────────
+// 全站翻譯層
+// 程式裡的畫面文字一律寫繁體中文；這一層在文字「放上畫面的那一刻」查字典換成目前語言，
+// 並記住原文，所以切換語言時整個畫面（含已經打開的卡片、彈窗、提示）會立刻跟著換。
+// 字典來源（優先序）：上面的 DICT → 宮廟四語資料 L(...)（見 reg）→ i18n/<語言>.js 的整包字典。
+// 字典的鍵就是中文原文；含 {0}、{1}、{km} 的鍵是樣板，會比對帶數字或名稱的句子。
+// 查不到的句子維持中文，並記在 window.__i18nMiss，方便補字典。
+// ─────────────────────────────────────────────────────────────────────────────
+const packs = {};          // lang -> { exact: Map, pats: [], cache: Map, loaded: bool }
+const dyn = {};            // lang -> Map（宮廟四語資料）
+const listeners = new Set();
+const miss = new Set();
+if (typeof window !== 'undefined') window.__i18nMiss = miss;
+
+const esc = (x) => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+function makePattern(key, out) {
+  const toks = key.split(/(\{\w+\})/).filter((x) => x !== '');
+  const lits = toks.filter((x) => !/^\{\w+\}$/.test(x)), lit = lits.join('');
+  const q = lit.length >= 6 ? '*?' : '+?';     // 長樣板的空格可以是空的（句尾可有可無的補充）
+  const names = [], blank = [];
+  let src = '', prevPh = false;
+  for (const tok of toks) {
+    const m = /^\{(\w+)\}$/.exec(tok);
+    if (!m) { src += esc(tok); prevPh = false; continue; }
+    if (prevPh) blank.push(m[1]);               // 兩個空格黏在一起：合成一段一起查，譯文放在前一格
+    else { names.push(m[1]); src += `([\\s\\S]${q})`; }
+    prevPh = true;
+  }
+  const han = (lit.match(/[㐀-鿿]/g) || []).length;
+  const hint = lits.slice().sort((a, b) => b.length - a.length)[0] || '';
+  return { re: new RegExp('^' + src + '$'), names, blank, out, hint, han, w: lit.length };
+}
+function packOf(lang) {
+  if (packs[lang]) return packs[lang];
+  const p = packs[lang] = { exact: new Map(), pats: [], cache: new Map(), memo: new Map(), loaded: false };
+  for (const [k, zh] of Object.entries(DICT[ZH])) {
+    const v = DICT[lang]?.[k]; if (!v || /<\w/.test(zh)) continue;
+    if (/\{\w+\}/.test(zh)) p.pats.push(makePattern(zh, v)); else p.exact.set(zh, v);
+  }
+  return p;
+}
+function addEntries(lang, obj, override = false) {
+  const p = packOf(lang);
+  for (const [k, v] of Object.entries(obj)) {
+    if (typeof v !== 'string' || !v) continue;
+    if (/\{\w+\}/.test(k)) p.pats.push(makePattern(k, v));
+    else if (override || !p.exact.has(k)) p.exact.set(k, v);
+  }
+  p.pats.sort((a, b) => b.w - a.w);
+  p.cache.clear(); p.memo.clear();
+}
+async function loadPack(lang) {
+  if (lang === ZH) return;
+  const p = packOf(lang); if (p.loaded || p.loading) return p.loading;
+  p.loading = import(`./i18n/${lang}.js`).then((m) => { addEntries(lang, m.default || {}); p.loaded = true; }).catch((e) => { console.warn('[i18n] 字典載入失敗', lang, e); p.loading = null; });
+  return p.loading;
+}
+
+// 宮廟四語資料：建立 L(zh, en, ja, ko) 時順手登記，之後畫面上出現同一句中文就能換
+export function reg(obj) {
+  const zh = obj?.[ZH]; if (!zh) return obj;
+  for (const l of LANGS) {
+    if (l.code === ZH || obj[l.code] == null) continue;
+    const m = dyn[l.code] || (dyn[l.code] = new Map()), v = obj[l.code];
+    if (Array.isArray(zh)) zh.forEach((z, i) => { if (typeof z === 'string' && typeof v?.[i] === 'string' && !m.has(z.trim())) m.set(z.trim(), v[i]); });
+    else if (typeof zh === 'string' && typeof v === 'string' && !m.has(zh.trim())) m.set(zh.trim(), v);
+  }
+  return obj;
+}
+
+// 農曆日期是程式組出來的（農曆正月初九），用規則換算
+const CN1 = { 一: 1, 二: 2, 三: 3, 四: 4, 五: 5, 六: 6, 七: 7, 八: 8, 九: 9, 十: 10 };
+const CNM = { 正: 1, ...CN1, 十一: 11, 冬: 11, 十二: 12, 臘: 12 };
+const DAY = '初[一二三四五六七八九十]|十[一二三四五六七八九]|二十|廿[一二三四五六七八九]|三十';
+const LUNAR = new RegExp(`^(農曆)?(閏)?(正|十一|十二|冬|臘|[一二三四五六七八九十])月(${DAY})?$`);
+const LDAY = new RegExp(`^(${DAY})$`);
+const dayNum = (s) => (s === '二十' ? 20 : s === '三十' ? 30 : (s[0] === '初' ? 0 : s[0] === '十' ? 10 : 20) + CN1[s[1]]);
+function lunarRule(s, lang) {
+  let m = LUNAR.exec(s);
+  if (m && (m[1] || m[4])) {
+    const mo = CNM[m[3]], d = m[4] ? dayNum(m[4]) : 0, leap = !!m[2];
+    if (lang === 'en') return `Lunar ${leap ? 'leap ' : ''}${d ? `${mo}/${d}` : `month ${mo}`}`;
+    if (lang === 'ja') return `旧暦${leap ? '閏' : ''}${mo}月${d ? d + '日' : ''}`;
+    return `음력 ${leap ? '윤' : ''}${mo}월${d ? ` ${d}일` : ''}`;
+  }
+  m = LDAY.exec(s);
+  if (m) { const d = dayNum(m[1]); return lang === 'en' ? `day ${d}` : lang === 'ja' ? `${d}日` : `${d}일`; }
+  return null;
+}
+
+const SEPS = [/\s*\n\s*/g, /[ \t]*　[ \t]*/g, /\s*[｜|]\s*/g, /\s+[—·]\s+/g, /\s*[／：]\s*/g, /\s*[（）]\s*/g, /\s*・\s*/g, /\s*、\s*/g];
+const PUNCT = { '・': ' · ', '｜': ' | ', '|': ' | ', '／': ' / ', '（': ' (', '）': ') ', '：': ': ', '、': ', ', '，': ', ', '。': '. ', '；': '; ', '！': '! ', '？': '? ', '「': ' “', '」': '” ', '『': ' “', '』': '” ', '\u3000': ' — ' };
+const fixSep = (x, lang) => (lang === 'ja' || /\n/.test(x) ? x : PUNCT[x.trim() || (x.includes('\u3000') ? '\u3000' : x)] || x);
+// 英文、韓文不用全形標點：譯文裡殘留的全形標點一律換成半形
+const punct = (x) => x.replace(/[・｜／（）：、，。；！？「」『』\u3000]/g, (c) => PUNCT[c]).replace(/ {2,}/g, ' ').replace(/\( /g, '(').replace(/ ([),.;!?:”])/g, '$1').replace(/“ /g, '“').trim();
+const AFFIX = /^([^\p{L}]*)([\s\S]*?)([^\p{L}]*)$/u;
+const tidy = (x) => x.replace(/ {2,}/g, ' ').replace(/\( /g, '(').replace(/ \)/g, ')').trim();
+
+function lookup(core, lang, depth) {
+  const p = packOf(lang);
+  if (p.memo.has(core)) return p.memo.get(core);
+  const r = lookup1(core, lang, depth, p);
+  if (depth === 0 || r != null) p.memo.set(core, r);
+  return r;
+}
+function lookup1(core, lang, depth, p) {
+  let v = p.exact.get(core); if (v != null) return v;
+  v = dyn[lang]?.get(core); if (v != null) return v;
+  v = lunarRule(core, lang); if (v != null) return v;
+  if (depth > 5) return null;
+  const sub = (x) => { if (!HAN.test(x)) return x; const t = x.trim(); const r = lookup(t, lang, depth + 1); return r == null ? x : x.replace(t, () => r); };
+  // 樣板（帶數字或名稱的句子）
+  for (const pat of p.pats) {
+    if (pat.hint && !core.includes(pat.hint)) continue;
+    const m = pat.re.exec(core); if (!m) continue;
+    const caps = m.slice(1);
+    if ((pat.w < 6 || pat.han < 2) && caps.some((x) => HAN.test(x) && lookup(x.trim(), lang, depth + 1) == null)) continue;   // 短樣板帶入的名稱要查得到，才不會半中半外
+    if (caps.some((x) => /[｜|\n\u3000]|\s[—·]\s/.test(x) || (/・/.test(x) && lookup(x.trim(), lang, depth + 1) == null))) continue;   // 帶入的值不該跨過分隔符號
+    return pat.out.replace(/\{(\w+)\}/g, (all, name) => { if (pat.blank.includes(name)) return ''; const i = pat.names.indexOf(name); return i < 0 ? all : sub(m[i + 1]); });
+  }
+  // 前後的符號、數字先拿掉再查（「🙏 合十參拜」「功德 12」「1. 山門」）
+  const a = AFFIX.exec(core);
+  if (a && (a[1] || a[3]) && a[2] && !/[・｜|\n、—·\u3000]/.test(a[1] + a[3])) {
+    const mid = lookup(a[2], lang, depth + 1);
+    if (mid != null) return a[1] + mid + a[3];
+  }
+  // 從分隔符號切成兩半各自查（先切大的分隔，再切小的）；有一半查不到就換下一個切點，都不行就整句不動
+  for (const re of SEPS) {
+    re.lastIndex = 0; const cuts = [];
+    for (let m = re.exec(core); m && cuts.length < 6; m = re.exec(core)) { cuts.push([m.index, m[0]]); if (!m[0].length) re.lastIndex++; }
+    for (const [i, sepStr] of cuts) {
+      const L = core.slice(0, i), R = core.slice(i + sepStr.length);
+      if (!L.trim() || !R.trim()) continue;
+      const l = HAN.test(L) ? lookup(L.trim(), lang, depth + 1) : L; if (l == null) continue;
+      const r = HAN.test(R) ? lookup(R.trim(), lang, depth + 1) : R; if (r == null) continue;
+      return tidy(l + fixSep(sepStr, lang) + r);
+    }
+  }
+  // 兩個詞直接黏在一起（神明名＋「聖誕」「飛昇紀念日」）：前半要是字典裡的詞，後半查得到才算
+  if (depth < 4 && !/\s/.test(core)) for (let i = core.length - 2; i >= 2; i--) {
+    const L = p.exact.get(core.slice(0, i)) ?? dyn[lang]?.get(core.slice(0, i)); if (L == null) continue;
+    const R = lookup(core.slice(i), lang, depth + 2); if (R == null) continue;
+    return lang === 'ja' ? L + R : `${L} ${R}`;
+  }
+  return null;
+}
+
+// 把一句中文換成目前語言；查不到就回傳原文。畫在 canvas 上的字（小地圖）請直接呼叫這個。
+export function tr(s) {
+  if (currentLang === ZH || typeof s !== 'string' || !HAN.test(s)) return s;
+  const p = packOf(currentLang);
+  const c = p.cache.get(s); if (c !== undefined) return c;
+  const m = /^(\s*)([\s\S]*?)(\s*)$/.exec(s);
+  let o = lookup(m[2], currentLang, 0);
+  if (o != null && currentLang !== 'ja') o = punct(o);
+  const out = o == null ? s : m[1] + o + m[3];
+  if (o == null && p.loaded && miss.size < 800) miss.add(m[2]);
+  if (p.cache.size > 6000) { p.cache.clear(); p.memo.clear(); }
+  p.cache.set(s, out);
+  return out;
+}
+
+// ───────── 畫面文字自動翻譯（文字節點與幾個屬性） ─────────
+const ATTRS = ['placeholder', 'aria-label', 'title', 'alt'];
+const srcText = new WeakMap();   // 文字節點 -> { src, out }
+const srcAttr = new WeakMap();   // 元素 -> { 屬性: { src, out } }
+const skip = (el) => !el || /^(SCRIPT|STYLE|TEXTAREA)$/.test(el.nodeName) || !!el.closest?.('[data-notr]');
+function trText(n) {
+  const cur = n.data; let rec = srcText.get(n);
+  if (!rec || rec.out !== cur) rec = { src: cur, out: cur };      // 不是我們寫的＝程式剛放了新文字
+  if (currentLang === ZH) { srcText.delete(n); if (rec.src !== cur) n.data = rec.src; return; }
+  if (!HAN.test(rec.src)) { srcText.delete(n); return; }
+  rec.out = tr(rec.src); srcText.set(n, rec);
+  if (rec.out !== cur) n.data = rec.out;
+}
+function trAttrs(el) {
+  let recs = srcAttr.get(el);
+  for (const a of ATTRS) {
+    const cur = el.getAttribute(a); if (cur == null) continue;
+    let rec = recs?.[a];
+    if (!rec || rec.out !== cur) rec = { src: cur, out: cur };
+    if (currentLang === ZH) { if (recs) delete recs[a]; if (rec.src !== cur) el.setAttribute(a, rec.src); continue; }
+    if (!HAN.test(rec.src)) continue;
+    rec.out = tr(rec.src); (recs || (recs = {}))[a] = rec; srcAttr.set(el, recs);
+    if (rec.out !== cur) el.setAttribute(a, rec.out);
+  }
+}
+const ATTR_SEL = ATTRS.map((a) => `[${a}]`).join(',');
+function trTree(root) {
+  if (root.nodeType === 3) { if (!skip(root.parentElement)) trText(root); return; }
+  if (root.nodeType !== 1 || skip(root)) return;
+  const w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+  for (let n = w.nextNode(); n; n = w.nextNode()) if (!skip(n.parentElement)) trText(n);
+  if (root.matches(ATTR_SEL)) trAttrs(root);
+  root.querySelectorAll(ATTR_SEL).forEach((el) => { if (!skip(el)) trAttrs(el); });
+}
+let observer = null;
+function watch() {
+  if (observer || typeof MutationObserver === 'undefined') return;
+  observer = new MutationObserver((muts) => {
+    if (currentLang === ZH) return;
+    for (const m of muts) {
+      if (m.type === 'characterData') { if (!skip(m.target.parentElement)) trText(m.target); }
+      else if (m.type === 'attributes') { if (!skip(m.target)) trAttrs(m.target); }
+      else for (const n of m.addedNodes) trTree(n);
+    }
+  });
+  observer.observe(document.body, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ATTRS });
+}
+function retranslate() {
+  if (typeof document === 'undefined' || !document.body) return;
+  trTree(document.body);
+  document.title = currentLang === ZH ? '寶島神明朝聖地圖' : `${real('app_title')}`;
+  for (const fn of listeners) { try { fn(currentLang); } catch (e) { console.warn(e); } }
+}
+function activate() {
+  watch(); retranslate();
+  const lang = currentLang;
+  if (lang !== ZH) loadPack(lang)?.then(() => { if (currentLang === lang) retranslate(); });
+}
+// 畫在 canvas 上、不會自動更新的東西（小地圖）用這個接語言切換
+export function onLang(fn) { listeners.add(fn); return () => listeners.delete(fn); }
 
 export function initLang(profile) {
-  const saved = profile?.lang || localStorage.getItem('formosa-lang') || 'zh-TW';
-  currentLang = DICT[saved] ? saved : 'zh-TW';
+  const saved = profile?.lang || localStorage.getItem('formosa-lang') || ZH;
+  currentLang = DICT[saved] ? saved : ZH;
   if (profile) profile.lang = currentLang;
-  applyDOMi18n();
+  document.documentElement.lang = currentLang === ZH ? 'zh-Hant-TW' : currentLang;
+  applyDOMi18n(); activate();
   return currentLang;
 }
 
 export function getLang() { return currentLang; }
 
+// 目前語言的實際譯文（只給首頁那幾個固定欄位用）
+function real(key) { return (DICT[currentLang] && DICT[currentLang][key]) || DICT[ZH][key] || key; }
+
+// 介面字串：一律回傳中文原文，交給翻譯層在上畫面時換成目前語言（這樣切換語言時已顯示的也會跟著換）
 export function t(key, vars) {
-  let s = (DICT[currentLang] && DICT[currentLang][key]) || DICT['zh-TW'][key] || key;
+  let s = DICT[ZH][key] || key;
   if (vars) for (const [k, v] of Object.entries(vars)) s = s.replaceAll(`{${k}}`, String(v));
   return s;
 }
 
+// 四語資料物件：回傳中文原文（譯文在 reg 登記過，由翻譯層負責換）
 export function pick(obj, fallback = '') {
   if (!obj) return fallback;
   if (typeof obj === 'string') return obj;
-  return obj[currentLang] || obj['zh-TW'] || obj.en || fallback;
+  if (obj[ZH] != null) { reg(obj); return obj[ZH]; }
+  return obj[currentLang] || obj.en || fallback;
 }
 
 export function setLang(game, code) {
@@ -332,58 +563,31 @@ export function setLang(game, code) {
   currentLang = code;
   localStorage.setItem('formosa-lang', code);
   if (game?.profile) { game.profile.lang = code; game.save(); }
-  document.documentElement.lang = code === 'zh-TW' ? 'zh-Hant-TW' : code;
+  document.documentElement.lang = code === ZH ? 'zh-Hant-TW' : code;
   applyDOMi18n();
-  // 同步更新目前畫面（地圖／廟宇／HUD）
-  if (game?.ui) {
-    game.ui.refreshMe();
-    const langBtn = document.getElementById('btn-lang');
-    const meta = LANGS.find((l) => l.code === code);
-    if (langBtn && meta) {
-      const lb = langBtn.querySelector('.m-lb');
-      if (lb) lb.textContent = meta.short;
-    }
-  }
-  if (game?.scene === game?.map && game?.entered) {
-    game.map.hud();
-    game.map.refreshAll();
-    game.map.renderRegionBar?.();
-  }
+  activate();
 }
 
+// 首頁的固定欄位直接換（不必等整包字典下載）；其餘畫面都交給翻譯層
 export function applyDOMi18n() {
   const setTxt = (id, key, html = false) => {
     const el = document.getElementById(id); if (!el) return;
-    if (html) el.innerHTML = t(key); else el.textContent = t(key);
+    el.dataset.notr = '';   // 這幾格已經是譯文，翻譯層不用再碰
+    if (html) el.innerHTML = real(key); else el.textContent = real(key);
   };
   setTxt('t-seal', 'app_seal');
   setTxt('t-title', 'app_title');
   setTxt('t-tag', 'app_tag', true);
   setTxt('btn-start', 'app_start');
   setTxt('t-fine', 'app_fine');
-  setTxt('cr-title', 'cr_title');
-  setTxt('cr-name-lb', 'cr_name');
-  setTxt('cr-ok', 'cr_ok');
-  const crName = document.getElementById('cr-name'); if (crName) crName.placeholder = t('cr_ph');
-  const meritLb = document.getElementById('hud-merit-lb'); if (meritLb) meritLb.textContent = t('hud_merit');
-  const mapBtn = (id, key) => { const el = document.querySelector(`#${id} .m-lb, #${id} span:last-child`); if (el) el.textContent = t(key); };
-  mapBtn('btn-audio', 'hud_audio');
-  mapBtn('btn-home', 'hud_home');
-  mapBtn('btn-backmap', 'hud_map');
-  mapBtn('btn-menu', 'hud_menu');
-  mapBtn('btn-mood', 'hud_mood');
-  mapBtn('btn-lantern', 'hud_lantern');
-  mapBtn('btn-emote', 'hud_emote');
-  const mmTag = document.querySelector('#minimap-wrap .mm-tag'); if (mmTag) mmTag.textContent = t('hud_minimap');
   const meta = LANGS.find((l) => l.code === currentLang);
   const langLb = document.querySelector('#btn-lang .m-lb');
   if (langLb && meta) langLb.textContent = meta.short;
-  // 更新首頁語言按鈕高亮
   document.querySelectorAll('#title-langs button').forEach((b) => b.classList.toggle('on', b.dataset.lang === currentLang));
 }
 
 export function openLangPicker(game) {
-  const list = h('div', { class: 'list' }, LANGS.map((l) => h('button', {
+  const list = h('div', { class: 'list', 'data-notr': '' }, LANGS.map((l) => h('button', {
     class: 'item' + (l.code === currentLang ? ' on' : ''),
     on: { click: () => { game.sound.tick(); setLang(game, l.code); m.close(); game.ui.toast(`${l.flag} ${l.label}`); } },
   }, h('span', { class: 'ic' }, l.flag), h('div', { class: 'col' }, h('b', {}, l.label), h('small', {}, l.code)), h('span', { class: 'r' }, l.code === currentLang ? '✓' : '▸'))));
