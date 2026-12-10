@@ -41,8 +41,41 @@ function publicState(pid) {
 }
 
 // ───────── HTTP ─────────
-const server = http.createServer((req, res) => {
+const GEMINI_KEY = process.env.GEMINI_API_KEY || '';
+const GEMINI_MODEL = process.env.GEMINI_MODEL || 'gemini-2.5-flash';
+
+const server = http.createServer(async (req, res) => {
   let urlPath; try { urlPath = decodeURIComponent((req.url || '/').split('?')[0]); } catch { res.writeHead(400); return res.end(); }   // 壞掉的百分號編碼（例如 /%）
+  if (urlPath === '/api/deity-chat') {
+    res.setHeader('Access-Control-Allow-Origin', '*');
+    res.setHeader('Access-Control-Allow-Methods', 'POST, OPTIONS');
+    res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
+    if (req.method === 'OPTIONS') { res.writeHead(204); return res.end(); }
+    if (req.method !== 'POST') { res.writeHead(405); return res.end(); }
+    if (!GEMINI_KEY) { res.writeHead(503, { 'Content-Type': 'application/json; charset=utf-8' }); return res.end(JSON.stringify({ error: 'missing_api_key' })); }
+    let body = '';
+    for await (const ch of req) { body += ch; if (body.length > 65536) { res.writeHead(413); return res.end(); } }
+    try {
+      const { systemPrompt, contents } = JSON.parse(body || '{}');
+      const gRes = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(GEMINI_MODEL)}:generateContent?key=${encodeURIComponent(GEMINI_KEY)}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          system_instruction: { parts: [{ text: String(systemPrompt || '').slice(0, 6000) }] },
+          contents: Array.isArray(contents) ? contents.slice(-14) : [],
+          generationConfig: { temperature: 0.88, maxOutputTokens: 480 },
+        }),
+      });
+      const data = await gRes.json();
+      const text = data?.candidates?.[0]?.content?.parts?.map((p) => p.text || '').join('').trim();
+      if (!gRes.ok || !text) { res.writeHead(502, { 'Content-Type': 'application/json; charset=utf-8' }); return res.end(JSON.stringify({ error: 'upstream_failed' })); }
+      res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' });
+      return res.end(JSON.stringify({ text }));
+    } catch {
+      res.writeHead(500, { 'Content-Type': 'application/json; charset=utf-8' });
+      return res.end(JSON.stringify({ error: 'server_error' }));
+    }
+  }
   if (urlPath === '/') urlPath = '/index.html';
   const file = path.normalize(path.join(PUBLIC, urlPath));
   if (!file.startsWith(PUBLIC)) { res.writeHead(403); return res.end(); }
