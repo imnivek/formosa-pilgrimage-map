@@ -5,6 +5,8 @@ import { outfits } from './models.js';
 import { LOT_TOPICS, LOT_READINGS } from './deities.js';
 import { OFFERINGS } from './offerings.js';
 import * as world from './world.js';
+import { t } from './i18n.js';
+import { REGIONS, O2O_DATA, templeName, templeCity, templeDeity } from './temples_o2o.js';
 
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const fmtDate = (ts) => { const d = new Date(ts); return `${d.getFullYear()}/${d.getMonth() + 1}/${d.getDate()}`; };
@@ -260,14 +262,34 @@ export function openTravel(g, from, to, options, onPick) {
   const m = g.ui.modals[g.ui.modals.length - 1];
 }
 
-// ───────── 宮廟列表 ─────────
+// ───────── 臺灣前 20 大廟宇 O2O 分區目錄 ─────────
 export function openTempleList(g) {
   const net = g.net;
-  g.ui.modal({ title: '全臺宮廟', lead: '已啟動的宮廟可以進入參拜；其餘宮廟等待信眾集氣解鎖。', wide: true,
-    body: h('div', { class: 'list' }, TEMPLES.map((t) => { const open = net.isUnlocked(t); return h('button', { class: 'item', on: { click: () => { m.close(); g.scene.select?.(t); } } },
-      h('span', { class: 'ic' }, open ? '⛩️' : '🔒'), h('span', { class: 'col' }, h('b', {}, t.name), h('small', {}, `${t.city}｜主祀 ${t.deity}`)),
-      h('span', { class: 'r' }, open ? (g.profile.at === t.id ? '你在這裡' : '已啟動') : `${net.supportCount(t)}/${t.need}`)); })) });
-  const m = g.ui.modals[g.ui.modals.length - 1];
+  let curReg = 'all';
+  const body = h('div', { class: 'tdir-wrap' });
+  const render = () => {
+    const pills = h('div', { class: 'tdir-regs' }, REGIONS.map((r) => h('button', {
+      class: 'reg-pill' + (curReg === r.id ? ' on' : ''),
+      on: { click: () => { g.sound.tick(); curReg = r.id; render(); } },
+    }, t(r.key))));
+    const rows = TEMPLES.filter((tp) => curReg === 'all' || O2O_DATA[tp.id]?.region === curReg).map((tp) => {
+      const open = net.isUnlocked(tp);
+      return h('div', { class: 'tdir-item' },
+        h('button', { class: 'tdir-main', on: { click: () => {
+          g.sound.tick(); m.close();
+          if (g.scene !== g.map) g.toMap();
+          setTimeout(() => g.map.select?.(tp), g.scene === g.map ? 0 : 450);
+        } } },
+          h('span', { class: 'ic' }, open ? '⛩️' : '📍'),
+          h('span', { class: 'col' }, h('b', {}, templeName(tp)), h('small', {}, `${templeCity(tp)}｜${templeDeity(tp)}`)),
+        ),
+        h('button', { class: 'tdir-guide', on: { click: () => { g.sound.tick(); m.close(); setTimeout(() => g.openTempleGuide(tp, 'transit'), 30); } } }, '📖'),
+      );
+    });
+    body.replaceChildren(pills, h('div', { class: 'list' }, rows));
+  };
+  render();
+  const m = g.ui.modal({ title: `⛩️ ${t('hub_list')}`, lead: t('map_guide'), wide: true, body, actions: [{ label: t('close'), primary: true }] });
 }
 
 // ───────── 朝聖護照 ─────────

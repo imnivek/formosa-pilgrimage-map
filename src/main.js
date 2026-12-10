@@ -14,6 +14,8 @@ import { createFx } from './fx.js';
 import * as world from './world.js';
 import { playIntro } from './intro.js';
 import { SoundscapeEngine, openSoundscape } from './soundscape.js';
+import { initLang, setLang, openLangPicker } from './i18n.js';
+import { openTempleGuide } from './temples_o2o.js';
 
 const canvas = document.getElementById('game');
 const mobile = matchMedia('(pointer: coarse)').matches || Math.min(innerWidth, innerHeight) < 560;
@@ -70,7 +72,7 @@ const game = {
       creator.setLook(this.profile.look); document.getElementById('creator').classList.remove('hidden');
       act.setupCreator(this, () => creator.setLook(this.profile.look), () => {
         this.save(); this.net.hello(); document.getElementById('creator').classList.add('hidden');
-        if (first || !back || back === creator || back === this.home) return this.toHome(first, true);
+        if (first || !back || back === creator || back === this.map) return this.toMap();
         this.transition(() => { back.setLook?.(); this.setScene(back); });
       });
     });
@@ -104,15 +106,22 @@ const creator = (() => {
 game.sound = new Sound(); game.sound.on = game.profile.sound !== false;
 game.soundscape = new SoundscapeEngine(game);
 game.openSoundscape = () => openSoundscape(game);
+game.openLangPicker = () => openLangPicker(game);
+game.openTempleGuide = (tp, tab) => openTempleGuide(game, tp, tab);
 game.input = new Input(document.getElementById('joy'));
 game.labels = new Labels(document.getElementById('labels'));
 game.net = new Net(game.profile);
 game.ui = new UI(game);
+initLang(game.profile);
 game.quest = world.makeQuest(game);
 game.map = new MapScene(game);
-game.scene = game.map; // 首頁以地圖當背景
+game.scene = game.map; // 首頁以臺灣朝聖地圖當最外層背景
 game.net.connect();
 game.net.on('state', () => { game.profile.supported = [...new Set([...game.profile.supported, ...game.net.state.mine])]; });
+
+document.querySelectorAll('#title-langs button').forEach((b) => {
+  b.onclick = () => { game.sound.ensure(); game.sound.tick(); setLang(game, b.dataset.lang); };
+});
 
 let W = 0, H = 0;
 function resize() {
@@ -128,7 +137,7 @@ document.getElementById('btn-start').onclick = () => {
   if (game.soundscape.mode !== 'auto') game.soundscape.setMode(game.soundscape.mode);
   document.getElementById('title').classList.add('hidden');
   if (!game.profile.name) game.openCreator(true);
-  else game.toHome(true);
+  else game.toMap(); // 地圖置於最外層，進場直達臺灣 20 大宮廟朝聖地圖
 };
 addEventListener('pointerdown', () => game.sound.ensure(), { once: true });
 
