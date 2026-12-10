@@ -1,15 +1,15 @@
 // 寶島神民｜與神對談（神明分身直球對談系統）
-// 雙引擎架構：
-//   1. 本機深度情境推演引擎（預設開啟、零設定、GitHub Pages 即開即聊）
-//   2. Gemini 真靈即時對談引擎（可於右上角填入 Gemini API Key 或自訂 Proxy，解鎖無上限即時對話）
+// 兩種回應來源：
+//   1. 即時對談：經由中繼站（worker/，金鑰存在 Cloudflare）問 Gemini。DEFAULT_PROXY_URL 有填，所有玩家打開就能用，不必貼金鑰。
+//   2. 本機備援：中繼站沒設定或暫時連不上時，改用 deity_personas.js 內建的回應，對談不會中斷。
 import { h } from './ui.js';
 import { DEITY_PERSONAS, PERSONA_ORDER, hasDeityPersona, getDeityPersona, generateLocalDeityReply } from './deity_personas.js';
 
 export { hasDeityPersona };
 
 const LS_KEY = 'formosa_deity_llm_v1';
-// 若部署了 Cloudflare Worker 中繼站，把網址貼在這裡，全體玩家即自動免 Key 啟用真靈對談：
-const DEFAULT_PROXY_URL = '';
+// 中繼站網址（部署方式見 worker/README.md）。填了之後全體玩家免貼金鑰；留空則只在本機開發時走 server.js 的 /api/deity-chat。
+const DEFAULT_PROXY_URL = 'https://formosa-deity-chat.imnivek.workers.dev';
 const AUTO_LOCAL_API = (location.hostname === 'localhost' || location.hostname === '127.0.0.1') ? '/api/deity-chat' : '';
 function loadLLMConfig() {
   try {
@@ -99,7 +99,9 @@ export function openDeityChat(g, kind = null) {
     wide: true,
     body: h('div', { class: 'dpick-wrap' },
       h('div', { class: 'dpick-grid' }, cards),
-      h('p', { class: 'note', style: 'margin-top:10px' }, '※ 內建深度神明思維推演引擎，零設定即刻開聊；進入對談後也可於右上角「⚡ 真靈連線」綁定 Gemini API Key 啟用無上限即時對話。'),
+      h('p', { class: 'note', style: 'margin-top:10px' }, DEFAULT_PROXY_URL
+        ? '※ 回應由 AI 依神明的典故與性格即時生成，是陪你想事情的參考，不代表神明或廟方的指示。'
+        : '※ 內建深度神明思維推演引擎，零設定即刻開聊；進入對談後也可於右上角「⚡ 真靈連線」綁定 Gemini API Key 啟用無上限即時對話。'),
     ),
     actions: [{ label: '先逛逛', primary: true }],
   });
@@ -170,7 +172,7 @@ function openDeityRoom(g, kind) {
     g.save();
   }
 
-  let busy = false;
+  let busy = false, warned = false;
   const msgsEl = h('div', { class: 'dchat-msgs' });
   const chipsEl = h('div', { class: 'dchat-chips' });
   const statusEl = h('span', { class: 'dchat-engine-tag' });
@@ -203,7 +205,7 @@ function openDeityRoom(g, kind) {
 
   const renderMessages = (thinkingText = '') => {
     msgsEl.replaceChildren(
-      ...log.map((msg) => {
+      ...[...log.map((msg) => {
         const isUser = msg.role === 'user';
         return h('div', { class: 'dchat-row ' + (isUser ? 'me' : 'deity') },
           !isUser ? h('span', { class: 'dchat-av' }, p.seal) : null,
@@ -219,7 +221,7 @@ function openDeityRoom(g, kind) {
       thinkingText ? h('div', { class: 'dchat-row deity thinking' },
         h('span', { class: 'dchat-av' }, p.seal),
         h('div', { class: 'dchat-bub' }, h('div', { class: 'dchat-think' }, thinkingText)),
-      ) : null,
+      ) : null].filter(Boolean),
     );
     requestAnimationFrame(() => { msgsEl.scrollTop = msgsEl.scrollHeight; });
   };
@@ -265,8 +267,9 @@ function openDeityRoom(g, kind) {
         reply = generateLocalDeityReply(p, text, historyBefore);
       }
     } catch {
+      // 連不上就安靜地用內建回應接續；只有玩家自己填了金鑰或端點時才提示一次，方便他檢查設定
       reply = generateLocalDeityReply(p, text, historyBefore);
-      g.ui.toast('真靈連線暫時無法連通，已自動以本機思維引擎接續對談');
+      if (!cfg.autoProxy && !warned) { warned = true; g.ui.toast('即時連線暫時不通，先以內建回應接續'); }
     }
 
     log.push({ role: 'deity', text: reply, ts: Date.now(), live });
