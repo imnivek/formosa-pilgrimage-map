@@ -8,8 +8,17 @@ import { DEITY_PERSONAS, PERSONA_ORDER, hasDeityPersona, getDeityPersona, genera
 export { hasDeityPersona };
 
 const LS_KEY = 'formosa_deity_llm_v1';
+// 若部署了 Cloudflare Worker 中繼站，把網址貼在這裡，全體玩家即自動免 Key 啟用真靈對談：
+const DEFAULT_PROXY_URL = '';
+const AUTO_LOCAL_API = (location.hostname === 'localhost' || location.hostname === '127.0.0.1') ? '/api/deity-chat' : '';
 function loadLLMConfig() {
-  try { return JSON.parse(localStorage.getItem(LS_KEY) || '{}'); } catch { return {}; }
+  try {
+    const raw = JSON.parse(localStorage.getItem(LS_KEY) || '{}');
+    if (!raw.apiKey && !raw.proxyUrl && (DEFAULT_PROXY_URL || AUTO_LOCAL_API)) {
+      return { ...raw, proxyUrl: DEFAULT_PROXY_URL || AUTO_LOCAL_API, autoProxy: true };
+    }
+    return raw;
+  } catch { return {}; }
 }
 function saveLLMConfig(cfg) {
   try { localStorage.setItem(LS_KEY, JSON.stringify(cfg)); } catch {}
