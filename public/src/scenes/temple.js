@@ -24,6 +24,7 @@ import { MOODS, MOOD_ORDER, defaultMood, createSkyDome, createMotes, createSunbe
 import { deityBlessing } from '../blessings.js';
 import { buildOffering3D, buildHandheldLantern, LONGSHAN_HERITAGE } from '../offerings.js';
 import { findPath, drawTempleMap, openTempleMap } from '../minimap.js';
+import { openDeityChat, hasDeityPersona } from '../deity_chat.js';
 
 // 表情對應的身體動作（自己與其他信眾共用）
 const EMOTE_ACT = { '👋': 'wave', '👏': 'clap', '🎉': 'cheer', '😊': 'nod', '感恩': 'nod' };
@@ -367,7 +368,10 @@ export class TempleScene {
   actionsFor(s) {
     const g = this.game, more = s.more ? s.more(this) : [];
     switch (s.kind) {
-      case 'deity': return [{ label: '🙏 合十參拜', primary: true, fn: () => this.startWorship(s) }, ...(world.stationDeities(this.temple, s).length ? [{ label: '📖 認識祂', fn: () => world.openShrine(g, this.temple, s) }] : []), ...more];
+      case 'deity': {
+        const ds = world.stationDeities(this.temple, s), chatKind = ds.find(hasDeityPersona);
+        return [{ label: '🙏 合十參拜', primary: true, fn: () => this.startWorship(s) }, ...(chatKind ? [{ label: '💬 與神對談', fn: () => openDeityChat(g, chatKind) }] : []), ...(ds.length ? [{ label: '📖 認識祂', fn: () => world.openShrine(g, this.temple, s) }] : []), ...more];
+      }
       case 'lot': return [{ label: '🎋 搖籤求靈籤', primary: true, fn: () => this.drawLotAtTube(s) }, { label: '🌙 擲筊請示', fn: () => this.tossBweiAtTube(s) }, ...more];
       case 'board': return [{ label: '📌 看布告欄', primary: true, fn: () => world.openBoard(g, this.temple) }, { label: '🎬 進場介紹', fn: () => g.intro(this, true) }];
       case 'wash': return [{ label: '💧 淨手淨心', primary: true, fn: () => this.busy(s, async () => { await perform.wash(this); g.ui.toast('雙手洗淨，心也靜下來了'); this.complete(s.id); g.addMerit(3); world.rite(g, 'wash'); }) }];
