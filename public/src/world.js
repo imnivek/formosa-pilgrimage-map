@@ -5,6 +5,7 @@ import { h } from './ui.js';
 import { TEMPLES, templeById } from './data.js';
 import { DEITIES, NEEDS, FESTIVALS, RITES } from './deities.js';
 import { makeDeity, variant, manifest, applyEnv } from './models.js';
+import { t } from './i18n.js';
 
 const ST = (g) => { const p = g.profile; p.met ||= {}; p.follow ||= { d: [], t: [] }; p.rites ||= {}; p.quest ||= { i: 0, c: {}, done: {} }; p.quest.c ||= {}; p.quest.done ||= {}; return p; };
 export const deityOf = (k) => DEITIES.find((d) => d.kind === k);
@@ -336,25 +337,25 @@ export function templeSoon(g, t, days = 45) {
   return e && e.when.in <= days ? `📅 ${inDays(e.when.in)}（國曆 ${md(e.when.date)}・${cnDate(e.m, e.d)}）是${e.title}` : '';
 }
 
-// ───────── 選單（把不常按的功能收在這裡，右上角只留四顆） ─────────
+// ───────── 收斂式手機優先主選單（四語支援） ─────────
 export function openHub(g) {
-  const p = ST(g), ev = events(g)[0], nR = RITES.filter((r) => p.rites[r.id]).length, inTemple = document.body.classList.contains('mode-temple'), home = g.scene === g.home;
+  const p = ST(g), ev = events(g)[0], inTemple = document.body.classList.contains('mode-temple'), home = g.scene === g.home;
   const tile = (icon, label, sub, fn, cls = '') => h('button', { class: 'tile ' + cls, on: { click: () => { g.sound.tick(); m.close(); setTimeout(fn, 30); } } }, ic(icon), h('b', {}, label), h('small', {}, sub));
-  const snd = () => { const s = g.sound; s.on = !s.on; g.profile.sound = s.on; g.save(); s.tick(); };
-  const m = g.ui.modal({ title: '選單', wide: true, body: h('div', { class: 'tiles' },
-    home ? null : tile('temple', '回禪修空間', '自己的房間', () => g.toHome(), 'hot'),
-    g.scene === g.map ? null : tile('map', home ? '出門朝聖' : '回寶島地圖', '前往各地宮廟', () => g.toMap(), 'hot'),
-    tile('book', '神明圖鑑', `已結緣 ${metCount(g)}/${DEITIES.length}`, () => openPantheon(g)),
-    tile('compass', '尋神', '想求什麼、找哪位', () => openFinder(g)),
-    tile('bell', '神明曆', ev ? `${ev.title}・${inDays(ev.when.in)}` : '聖誕與節日', () => openCalendar(g)),
-    tile('lot', '科儀小卡', `已收集 ${nR}/${RITES.length}`, () => openPantheon(g, 'rite')),
-    tile('stamp', '朝聖護照', `功德 ${p.merit}`, () => g.openPassport()),
-    tile('beads', '功課簿', '念佛・誦經・靜坐', () => g.openJournal()),
-    tile('lamp', '宮廟列表', `${TEMPLES.filter((t) => g.net.isUnlocked(t)).length}/${TEMPLES.length} 間已啟動`, () => g.openTempleList()),
-    inTemple ? tile('camera', '視角回正', '也可以連點兩下畫面', () => g.scene?.resetView?.()) : null,
-    tile('sound', g.sound.on ? '聲音：開' : '聲音：關', '音樂與音效', snd),
-    tile('pray', '初心任務', p.quest.fin ? '已全部完成' : `進度 ${Math.min(p.quest.i, QUEST.length)}/${QUEST.length}`, () => { p.quest.off = false; g.save(); g.quest.paint(); g.quest.open(); })),
-  actions: [{ label: '關閉', primary: true }] });
+  const emojiTile = (emo, label, sub, fn, cls = '') => h('button', { class: 'tile ' + cls, on: { click: () => { g.sound.tick(); m.close(); setTimeout(fn, 30); } } }, h('span', { class: 'tile-emo' }, emo), h('b', {}, label), h('small', {}, sub));
+  const m = g.ui.modal({ title: t('hub_title'), wide: true, body: h('div', { class: 'tiles' },
+    g.scene === g.map ? null : tile('map', t('hub_map'), t('hub_map_sub'), () => g.toMap(), 'hot'),
+    tile('lamp', t('hub_list'), t('hub_list_sub'), () => g.openTempleList(), 'hot'),
+    home ? null : tile('temple', t('hub_home'), t('hub_home_sub'), () => g.toHome()),
+    tile('book', t('hub_dex'), `${metCount(g)}/${DEITIES.length}`, () => openPantheon(g)),
+    tile('compass', t('hub_find'), t('hub_find_sub'), () => openFinder(g)),
+    tile('bell', t('hub_cal'), ev ? `${ev.title}・${inDays(ev.when.in)}` : 'Festival', () => openCalendar(g)),
+    tile('stamp', t('hub_pass'), `${t('hud_merit')} ${p.merit}`, () => g.openPassport()),
+    tile('beads', t('hub_journal'), t('hub_home_sub'), () => g.openJournal()),
+    emojiTile('🎵', t('hub_audio'), t('hub_audio_sub'), () => g.openSoundscape?.()),
+    emojiTile('🌐', t('hub_lang'), '繁中・EN・日本・한국', () => g.openLangPicker?.()),
+    emojiTile('👤', t('hub_look'), p.name || 'Pilgrim', () => g.openCreator()),
+    inTemple ? tile('camera', '視角回正', 'Reset View', () => g.scene?.resetView?.()) : null),
+  actions: [{ label: t('close'), primary: true }] });
 }
 
 // 進場提醒：追蹤的神明或宮廟七天內有日子，回到房間時說一聲

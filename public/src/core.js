@@ -8,7 +8,7 @@ const KEY = 'formosa-pilgrim-v1';
 export function loadProfile() {
   let p = null;
   try { p = JSON.parse(localStorage.getItem(KEY)); } catch { /* 無存檔 */ }
-  const base = { pid: 'p' + Math.random().toString(36).slice(2, 10) + Date.now().toString(36), name: '', look: { ...DEFAULT_LOOK }, merit: 0, at: 'longshan',
+  const base = { pid: 'p' + Math.random().toString(36).slice(2, 10) + Date.now().toString(36), name: '', lang: 'zh-TW', look: { ...DEFAULT_LOOK }, merit: 0, at: 'longshan',
     stats: { pray: 0, chant: 0, sutra: 0, lamps: 0, km: 0, bwei: 0, trips: 0 }, stamps: {}, lots: [], lamps: [], supported: [], thread: false, sound: true };
   return p ? { ...base, ...p, stats: { ...base.stats, ...(p.stats || {}) } } : base;
 }

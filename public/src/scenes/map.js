@@ -6,9 +6,16 @@ import { TEMPLES, COAST, ISLETS, PEAKS, RING, HSR_FROM, TRANSPORTS, project, dis
 import * as act from '../activities.js';
 import { applyEnv, kit, recolor } from '../models.js';
 import { createOcean, createMotes } from '../atmosphere.js';
+import { t } from '../i18n.js';
+import { REGIONS, O2O_DATA, templeName, templeCity, templeDeity, templeBlurb, googleMapsUrl } from '../temples_o2o.js';
 
 const KM = 11.1; // 1 場景單位 ≈ 11.1 公里
-const OFFSET = { xingtian: [0.5, -1.5], longshan: [-0.9, 0.35] }; // 臺北兩廟太近，圖示稍微錯開
+// 臺北 5 廟與鹿港 2 廟距離極近，圖示適度錯開讓手機手指都能精準點選
+const OFFSET = {
+  longshan: [-1.45, 0.55], xiahai: [-0.95, -0.75], baoan: [-0.15, -1.85],
+  xingtian: [0.85, -1.1], songshan: [1.55, 0.25],
+  lukang: [-0.85, -0.35], lukang_longshan: [0.65, 0.45],
+};
 const EL = (58 * Math.PI) / 180;
 function rng(seed) { return () => ((seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296); }
 function inPoly(x, z, poly) {
@@ -138,37 +145,71 @@ export class MapScene {
       g.traverse((o) => { if (o.isMesh) o.castShadow = true; }); g.scale.setScalar(1.25); m.g.add(g); m.open = open; }
     }
     m.ring.material.color.set(open ? 0xffc533 : 0xffffff); m.ring.material.opacity = open ? 0.95 : 0.5;
+    const reg = this.region || 'all';
+    const o = O2O_DATA[m.t.id];
+    const vis = reg === 'all' || (o && o.region === reg);
+    m.g.visible = vis;
     if (m.label) {
+      m.label.show = vis;
+      const nm = templeName(m.t);
       m.label.el.className = 'lbl temple ' + (open ? 'open' : 'locked') + (this.sel === m.t ? ' sel' : '');
-      m.label.el.textContent = open ? `⛩️ ${m.t.name}` : this.portrait ? `🔒 ${m.t.name}` : `🔒 ${m.t.name} ${net.supportCount(m.t)}/${m.t.need}`;
+      m.label.el.textContent = open ? `⛩️ ${nm}` : `📍 ${nm}`;
     }
   }
   refreshAll() { for (const id of this.markers.keys()) this.refreshMarker(id); if (this.sel) this.select(this.sel, true); }
 
+  renderRegionBar() {
+    const bar = document.getElementById('map-regions'); if (!bar) return;
+    bar.replaceChildren();
+    const cur = this.region || 'all';
+    for (const r of REGIONS) {
+      const b = document.createElement('button');
+      b.className = 'reg-pill' + (cur === r.id ? ' on' : '');
+      b.textContent = t(r.key);
+      b.onclick = () => { this.game.sound.tick(); this.filterRegion(r.id); };
+      bar.append(b);
+    }
+    const listBtn = document.createElement('button');
+    listBtn.className = 'reg-pill list-btn';
+    listBtn.textContent = t('map_list_btn');
+    listBtn.onclick = () => { this.game.sound.tick(); this.game.openTempleList(); };
+    bar.append(listBtn);
+  }
+  filterRegion(regId) {
+    this.region = regId;
+    this.renderRegionBar();
+    const r = REGIONS.find((x) => x.id === regId) || REGIONS[0];
+    this.target.set(regId === 'all' && this.portrait ? -1.9 : r.center[0], 0, r.center[1]);
+    this.dist = r.dist ? Math.min(this.fit, r.dist) : this.fit;
+    this.refreshAll();
+    const first = TEMPLES.find((tp) => regId === 'all' || O2O_DATA[tp.id]?.region === regId);
+    if (first && regId !== 'all') this.select(first);
+  }
+
   // ───────── 進出場景 ─────────
   enter() {
     const { game } = this, L = game.labels;
-    bend.value = 0; this.dist = this.fit; this.target.set(this.portrait ? -1.9 : -0.4, 0, 1.6); this.camFollow = null; game.sound.setMusic('map');
+    bend.value = 0; this.region = 'all'; this.dist = this.fit; this.target.set(this.portrait ? -1.9 : -0.4, 0, 1.6); this.camFollow = null; game.sound.setMusic('map');
     for (const m of this.markers.values()) { m.label = L.add('temple'); m.label.pos.copy(m.p).add(new THREE.Vector3(0, 1.75, 0)); m.label.el.onclick = () => { if (this.trip || game.scene !== this) return; game.sound.tick(); this.select(m.t); }; }   // 名牌本身也能點，手指不用對準小廟
     this.hereLabel = L.add('name me', game.profile.name || '我');
-    this.placeAvatar(); this.refreshAll();
+    this.placeAvatar(); this.renderRegionBar(); this.refreshAll();
     const net = game.net;
     net.join(this.room, this.avatar.group.position.x, this.avatar.group.position.z);
     this.offs = [
       net.on('state', () => this.refreshAll()),
-      net.on('support', (m) => { const t = templeById(m.temple); if (!t) return; this.refreshMarker(t.id); if (m.unlocked && !this.unlockedSeen?.has(t.id)) { (this.unlockedSeen ||= new Set()).add(t.id); act.openUnlocked(game, t); } }),
+      net.on('support', (m) => { const tp = templeById(m.temple); if (!tp) return; this.refreshMarker(tp.id); if (m.unlocked && !this.unlockedSeen?.has(tp.id)) { (this.unlockedSeen ||= new Set()).add(tp.id); act.openUnlocked(game, tp); } }),
       net.on('roster', (m) => { if (m.room !== this.room) return; this.clearRemotes(); m.players.forEach((p) => this.addRemote(p)); }),
       net.on('join', (m) => this.addRemote(m.p)), net.on('leave', (m) => this.removeRemote(m.id)),
       net.on('snap', (m) => { for (const [id, x, z] of m.p) { const o = this.remotes.get(id); if (o) { o.ch.group.position.set(x, this.landY, z); o.label.pos.set(x, this.landY + 1.5, z); } } }),
       net.on('status', () => this.hud()),
     ];
-    this.unlockedSeen = new Set(TEMPLES.filter((t) => net.isUnlocked(t)).map((t) => t.id));
+    this.unlockedSeen = new Set(TEMPLES.filter((tp) => net.isUnlocked(tp)).map((tp) => tp.id));
     game.input.onAction = () => game.ui.primaryAction();
-    game.ui.setMode('map'); this.hud(); game.ui.guide('點選地圖上的宮廟，前往參拜或集氣解鎖');
+    game.ui.setMode('map'); this.hud(); game.ui.guide(t('map_guide'));
     this.select(templeById(game.profile.at) || TEMPLES[0]);
   }
   exit() { this.offs.forEach((f) => f()); this.offs = []; this.clearRemotes(); this.game.labels.clear(); this.game.ui.card(null); this.game.ui.guide(''); this.game.input.onAction = null; for (const m of this.markers.values()) m.label = null; }
-  hud() { this.game.ui.hud({ place: '寶島神明地圖', people: this.game.net.count, online: this.game.net.online, global: true }); }
+  hud() { this.game.ui.hud({ place: t('map_place'), people: this.game.net.count, online: this.game.net.online, global: true }); }
   placeAvatar() {
     const m = this.markers.get(this.game.profile.at) || this.markers.get('longshan'), g = this.avatar.group;
     g.visible = true; g.position.set(m.p.x + 0.95, m.p.y, m.p.z + 0.35); g.rotation.y = 0;
@@ -185,23 +226,23 @@ export class MapScene {
   clearRemotes() { for (const id of [...this.remotes.keys()]) this.removeRemote(id); }
 
   // ───────── 選取宮廟 ─────────
-  select(t, keep = false) {
-    const prev = this.sel; this.sel = t;
-    if (prev && prev !== t) this.refreshMarker(prev.id);
-    if (!keep) this.refreshMarker(t.id);
+  select(tp, keep = false) {
+    const prev = this.sel; this.sel = tp;
+    if (prev && prev !== tp) this.refreshMarker(prev.id);
+    if (!keep) this.refreshMarker(tp.id);
     if (this.trip) return;
-    const { game } = this, net = game.net, here = game.profile.at === t.id, open = net.isUnlocked(t), from = templeById(game.profile.at), km = distanceKm(from, t);
+    const { game } = this, net = game.net, here = game.profile.at === tp.id, open = net.isUnlocked(tp), from = templeById(game.profile.at), km = distanceKm(from, tp);
     const actions = [];
-    if (open) actions.push(here ? { label: '⛩️ 進入廟宇參拜', primary: true, fn: () => game.enterTemple(t.id) } : { label: `🧭 前往參拜（約 ${Math.round(km)} 公里）`, primary: true, fn: () => act.openTravel(game, from, t, this.options(from, t), (mode) => this.startTrip(t, mode)) });
+    if (open) actions.push(here ? { label: t('btn_enter_3d'), primary: true, fn: () => game.enterTemple(tp.id) } : { label: t('btn_travel', { km: Math.round(km) }), primary: true, fn: () => act.openTravel(game, from, tp, this.options(from, tp), (mode) => this.startTrip(tp, mode)) });
     else {
-      actions.push(net.hasSupported(t) ? { label: '🙏 已集氣，感謝你', disabled: true } : { label: '🙏 我要集氣解鎖', primary: true, fn: () => { if (net.support(t)) { game.profile.supported.push(t.id); game.addMerit(5); game.sound.chime(); } } });
-      if (!here) actions.push({ label: '🧭 前往當地', fn: () => act.openTravel(game, from, t, this.options(from, t), (mode) => this.startTrip(t, mode)) });
+      actions.push(net.hasSupported(tp) ? { label: t('btn_supported'), disabled: true } : { label: t('btn_support'), primary: true, fn: () => { if (net.support(tp)) { game.profile.supported.push(tp.id); game.addMerit(5); game.sound.chime(); } } });
     }
-    actions.push({ label: (game.profile.follow?.t || []).includes(t.id) ? '📌 布告欄 ⭐' : '📌 布告欄', fn: () => game.world.openBoard(game, t) });
+    actions.push({ label: t('btn_o2o'), fn: () => game.openTempleGuide(tp, 'transit') });
+    actions.push({ label: t('btn_gmaps'), fn: () => window.open(googleMapsUrl(tp), '_blank', 'noopener,noreferrer') });
     game.ui.card({
-      title: t.name, sub: `${t.city}｜主祀 ${t.deity}`, body: t.blurb + (open ? (t.scene ? '' : '（信眾集氣達標！廟方進駐前先開放「臨時行宮」供參拜。）') : ' 目前尚未進駐，等待信眾集氣啟動。'),
-      badge: open ? '已啟動' : '集氣中', badgeCls: open ? 'ok' : 'lock', here,
-      progress: open ? null : { now: net.supportCount(t), need: t.need }, actions,
+      title: templeName(tp), sub: `${templeCity(tp)}｜${templeDeity(tp)}`, body: templeBlurb(tp),
+      badge: open ? t('badge_open') : t('badge_lock'), badgeCls: open ? 'ok' : 'lock', here,
+      progress: open ? null : { now: net.supportCount(tp), need: tp.need }, actions,
     });
   }
 

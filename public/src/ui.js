@@ -19,13 +19,16 @@ export class UI {
     this.el = { hud: $('hud'), card: $('card'), guide: $('guide'), trip: $('trip'), toasts: $('toasts'), modal: $('modal'), emotes: $('emotes'), minimap: $('minimap'), autowalk: $('autowalk-pill') };
     const tap = (id, fn) => { const el = $(id); if (el) el.onclick = () => { game.sound.tick(); fn(); }; };
     tap('btn-me', () => game.openPassport()); tap('btn-list', () => game.openTempleList());
+    tap('btn-lang', () => game.openLangPicker?.());
     tap('btn-audio', () => game.openSoundscape?.());
+    tap('btn-home', () => game.toHome(false));
+    tap('btn-backmap', () => game.toMap());
     tap('btn-mood', () => game.scene?.cycleMood?.());
     tap('btn-lantern', () => game.scene?.toggleLantern?.());
     tap('minimap-wrap', () => game.scene?.openMap?.());
     tap('aw-cancel', () => game.scene?.cancelAutoWalk?.(false));
     tap('btn-dex', () => game.world.openPantheon(game)); tap('btn-cal', () => game.world.openCalendar(game, game.world.soon(game).length > 0)); tap('btn-menu', () => game.world.openHub(game));
-    $('btn-emote').onclick = () => this.el.emotes.classList.toggle('hidden');
+    const emBtn = $('btn-emote'); if (emBtn) emBtn.onclick = () => this.el.emotes.classList.toggle('hidden');
     for (const e of EMOTES) this.el.emotes.append(h('button', { on: { click: () => { game.scene?.emote?.(e); this.el.emotes.classList.add('hidden'); } } }, e));
     addEventListener('keydown', (e) => { if (e.key === 'Escape' && this.modals.length) this.modals[this.modals.length - 1].close(); });
   }

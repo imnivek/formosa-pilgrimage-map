@@ -21,24 +21,29 @@
   <canvas id="game"></canvas>
   <div id="labels"></div>
 
-  <!-- 遊戲中介面 -->
+  <!-- 遊戲中介面（手機優先收斂版：地圖置於最外層） -->
   <div id="hud" class="hidden">
     <div class="hud-top">
       <button id="btn-me" class="chip me" aria-label="朝聖護照">
         <span class="ava"><img class="ic" src="icons/ui/pray.png" alt=""></span>
-        <span class="col"><b id="hud-name"></b><small>功德 <i id="hud-merit">0</i></small></span>
+        <span class="col"><b id="hud-name"></b><small><span id="hud-merit-lb">功德</span> <i id="hud-merit">0</i></small></span>
       </button>
       <div class="chip place"><b id="hud-place"></b><small id="hud-people"></small></div>
       <div class="hud-btns">
+        <button id="btn-lang" aria-label="語言切換"><span class="m-ic">🌐</span><span class="m-lb">繁中</span></button>
         <button id="btn-audio" aria-label="音景與佛經伴誦"><span class="m-ic">🎵</span><span class="m-lb">音景</span></button>
-        <button id="btn-mood" aria-label="切換光影時辰"><span class="m-ic">🌅</span><span class="m-lb">晨曦</span></button>
-        <button id="btn-lantern" aria-label="手提祈福燈籠"><span class="m-ic">🏮</span><span class="m-lb">提燈</span></button>
-        <button id="btn-emote" aria-label="打招呼與動作"><img class="ic" src="icons/ui/chat.png" alt=""><span>招呼</span></button>
-        <button id="btn-list" aria-label="宮廟列表"><img class="ic" src="icons/ui/lamp.png" alt=""><span>宮廟</span></button>
-        <button id="btn-dex" aria-label="神明圖鑑"><img class="ic" src="icons/ui/book.png" alt=""><span>圖鑑</span></button>
-        <button id="btn-cal" aria-label="神明曆"><img class="ic" src="icons/ui/bell.png" alt=""><span>神明曆</span><i id="cal-badge" class="badge-n hidden"></i></button>
-        <button id="btn-menu" aria-label="選單"><img class="ic" src="icons/ui/compass.png" alt=""><span>選單</span></button>
+        <button id="btn-home" aria-label="個人禪房"><span class="m-ic">🏠</span><span class="m-lb">禪房</span></button>
+        <button id="btn-backmap" aria-label="回臺灣地圖"><span class="m-ic">🗺️</span><span class="m-lb">地圖</span></button>
+        <button id="btn-menu" aria-label="選單"><img class="ic" src="icons/ui/compass.png" alt=""><span>選單</span><i id="cal-badge" class="badge-n hidden"></i></button>
       </div>
+    </div>
+    <!-- 地圖專用：臺灣分區快速篩選列（單手拇指左右滑動） -->
+    <div id="map-regions" class="map-regions"></div>
+    <!-- 廟內專用：右側精簡功能浮動列（時辰／提燈／招呼） -->
+    <div id="temple-dock" class="temple-dock">
+      <button id="btn-mood" aria-label="切換光影時辰"><span class="m-ic">🌅</span><span class="m-lb">時辰</span></button>
+      <button id="btn-lantern" aria-label="手提祈福燈籠"><span class="m-ic">🏮</span><span class="m-lb">提燈</span></button>
+      <button id="btn-emote" aria-label="打招呼與動作"><img class="ic" src="icons/ui/chat.png" alt=""><span>招呼</span></button>
     </div>
     <button id="quest" class="quest hidden" aria-label="初心任務"><span class="n"></span><span class="txt"></span><span class="go">▸</span></button>
     <div id="guide" class="guide hidden"><span class="arrow">➤</span><span class="txt"></span><span class="dist"></span></div>
@@ -63,24 +68,30 @@
   <!-- 參拜面板 -->
   <div id="worship" class="worship hidden"></div>
 
-  <!-- 首頁 -->
+  <!-- 首頁（支援繁中／EN／日本語／한국어，進場直達最外層臺灣地圖） -->
   <div id="title" class="screen title">
     <div class="title-box">
-      <div class="seal">寶島</div>
-      <h1>神明朝聖地圖</h1>
-      <p class="tag">從自己的禪修空間醒來，走進廟宇合十參拜<br>念佛・擲筊・求籤・點燈・收集神明圖鑑</p>
-      <button id="btn-start" class="btn primary big">開始朝聖</button>
-      <p class="fine">原型示範版｜進度只存在這台裝置，不需註冊</p>
+      <div id="title-langs" class="title-langs">
+        <button data-lang="zh-TW" class="on">繁體中文</button>
+        <button data-lang="en">English</button>
+        <button data-lang="ja">日本語</button>
+        <button data-lang="ko">한국어</button>
+      </div>
+      <div id="t-seal" class="seal">寶島</div>
+      <h1 id="t-title">神明朝聖地圖</h1>
+      <p id="t-tag" class="tag">探索全臺 20 大百年宮廟・3D 線上參拜 × 真實旅遊朝聖<br>交通導覽・平面圖・古蹟科普・擲筊求籤</p>
+      <button id="btn-start" class="btn primary big">🗺️ 開啟臺灣朝聖地圖</button>
+      <p id="t-fine" class="fine">O2O 線上線下整合｜支援 繁中・EN・日本語・한국어</p>
     </div>
   </div>
 
   <!-- 角色建立 -->
   <div id="creator" class="screen creator hidden">
     <div class="creator-panel">
-      <h2>建立你的信眾角色</h2>
-      <label class="field"><span>暱稱</span><input id="cr-name" maxlength="12" placeholder="例如：阿明、小惠" autocomplete="off"></label>
+      <h2 id="cr-title">建立你的朝聖旅人</h2>
+      <label class="field"><span id="cr-name-lb">暱稱</span><input id="cr-name" maxlength="12" placeholder="例如：阿明、Sakura、Alex" autocomplete="off"></label>
       <div id="cr-opts"></div>
-      <div class="cr-foot"><button id="cr-ok" class="btn primary big">完成，出發！</button></div>
+      <div class="cr-foot"><button id="cr-ok" class="btn primary big">完成，出發朝聖！</button></div>
     </div>
   </div>
 
