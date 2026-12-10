@@ -6,6 +6,7 @@ import { TEMPLES, templeById } from './data.js';
 import { DEITIES, NEEDS, FESTIVALS, RITES } from './deities.js';
 import { makeDeity, variant, manifest, applyEnv } from './models.js';
 import { t } from './i18n.js';
+import { SKILLS, skillCount, openSkillBook } from './skills.js';
 
 const ST = (g) => { const p = g.profile; p.met ||= {}; p.follow ||= { d: [], t: [] }; p.rites ||= {}; p.quest ||= { i: 0, c: {}, done: {} }; p.quest.c ||= {}; p.quest.done ||= {}; return p; };
 export const deityOf = (k) => DEITIES.find((d) => d.kind === k);
@@ -347,6 +348,7 @@ export function openHub(g) {
     tile('lamp', t('hub_list'), t('hub_list_sub'), () => g.openTempleList(), 'hot'),
     home ? null : tile('temple', t('hub_home'), t('hub_home_sub'), () => g.toHome()),
     tile('book', t('hub_dex'), `${metCount(g)}/${DEITIES.length}`, () => openPantheon(g)),
+    emojiTile('🎓', '朝聖技能', `已學會 ${skillCount(g)}/${SKILLS.length}`, () => openSkillBook(g), 'hot'),
     tile('compass', t('hub_find'), t('hub_find_sub'), () => openFinder(g)),
     tile('bell', t('hub_cal'), ev ? `${ev.title}・${inDays(ev.when.in)}` : 'Festival', () => openCalendar(g)),
     tile('stamp', t('hub_pass'), `${t('hud_merit')} ${p.merit}`, () => g.openPassport()),

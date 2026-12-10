@@ -9,7 +9,7 @@ const all = JSON.parse(fs.readFileSync(tmp, 'utf8')); fs.unlinkSync(tmp);
 const skip = (it) => /gl_|uniform |void main|vec[234]\(/.test(it.src)                       // 著色器
   || it.where.every((w) => /^(data\.js:1(2[6-9]|3[0-7])|soundscape\.js:(2[2-9]|3[0-4]))$/.test(w))   // 心經經文保留原文
   || (it.where[0].startsWith('deities.js') && it.key === 'src')                               // 來源網址
-  || it.where.every((w) => /^world\.js:(29|30|44|45)$/.test(w));                              // 農曆數字由引擎規則換算
+  || it.where.every((w) => /^world\.js:(29|30|31|44|45|46)$/.test(w));                              // 農曆數字由引擎規則換算
 const list = all.filter((it) => !skip(it));
 const out = {};
 for (const lang of ['en', 'ja', 'ko']) {

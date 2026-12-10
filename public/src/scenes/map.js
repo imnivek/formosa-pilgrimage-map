@@ -327,7 +327,8 @@ export class MapScene {
       if (hit) { this.game.sound.tick(); this.select(hit.object.userData.temple); }
     };
     el.addEventListener('pointerup', up); el.addEventListener('pointercancel', (e) => pts.delete(e.pointerId));
-    el.addEventListener('wheel', (e) => { if (!active()) return; e.preventDefault(); this.dist = THREE.MathUtils.clamp(this.dist * (1 + Math.sign(e.deltaY) * 0.1), 12, this.fit * 1.15); }, { passive: false });
+    // 滾輪、觸控板捏合、Ctrl／⌘＋「＋」「－」都由 Input 統一接收（並擋掉整頁縮放），在地圖上改成調整高度
+    this.game.input.zoomHook = (d) => { if (!active()) return false; this.dist = THREE.MathUtils.clamp(this.dist * Math.exp(d * 0.85), 12, this.fit * 1.15); return true; };
   }
 
   resize(w, h) {
