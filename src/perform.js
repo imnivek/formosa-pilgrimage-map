@@ -53,7 +53,7 @@ function getBweiGeos() {
   return [bweiDomeGeo, bweiFlatGeo];
 }
 
-function buildClearBwei(scale = 1.25) {
+export function buildClearBwei(scale = 1.25) {
   const [domeGeo, flatGeo] = getBweiGeos();
   const g = new THREE.Group();
   const redMat = new THREE.MeshStandardMaterial({ color: 0xa11b13, roughness: 0.36, metalness: 0.04 });

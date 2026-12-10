@@ -6,6 +6,7 @@ import { LOT_TOPICS, LOT_READINGS } from './deities.js';
 import { OFFERINGS } from './offerings.js';
 import * as world from './world.js';
 import { t } from './i18n.js';
+import { hasSkill, needSkill } from './skills.js';
 import { REGIONS, O2O_DATA, templeName, templeCity, templeDeity } from './temples_o2o.js';
 
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -48,6 +49,7 @@ export function showLot(g, temple, n) {
 }
 // 視覺化解籤：立體籤詩卡＋廟公伯對話指引＋圖像化主題運勢格
 export function openReading(g, rec) {
+  if (!hasSkill(g, 'reading')) return needSkill(g, 'reading', () => openReading(g, rec));   // 第一次解籤前先學怎麼看籤詩
   const lot = LOTS.find((l) => l.title === rec.title) || LOTS[rec.n % LOTS.length], table = LOT_READINGS[rec.level] || {};
   const bubble = h('div', { class: 'keeper-talk' },
     h('div', { class: 'kt-ava' }, '👴'),
@@ -194,19 +196,19 @@ export function openWorship(g, s, api) {
   };
   const offerBtn = api.offer ? h('button', { class: 'btn', on: { click: openOfferPicker } }, '🍊 獻供品') : null;
   const extra = [offerBtn, talkBtn].filter(Boolean);
-  if (s.extras?.includes('bwei')) extra.push(h('button', { class: 'btn', on: { click: () => lock(toss) } }, '🌙 擲筊'));
-  if (s.extras?.includes('lot')) extra.unshift(h('button', { class: 'btn gold', on: { click: () => lock(async () => {
+  if (s.extras?.includes('bwei')) extra.push(h('button', { class: 'btn', on: { click: () => needSkill(g, 'bwei', () => lock(toss)) } }, '🌙 擲筊'));
+  if (s.extras?.includes('lot')) extra.unshift(h('button', { class: 'btn gold', on: { click: () => needSkill(g, 'lot', () => lock(async () => {
     say('在心中默念姓名、生日、住址，以及想請示的一件事……');
     const no = await api.lot(); say(`抽到第 ${no} 籤，擲筊請示是不是這一支……`); await wait(900);
     const k = await api.bwei();
     if (k === 'sheng') { say(h('b', {}, '聖筊　'), `就是第 ${no} 籤。`); await wait(700); showLot(g, g.scene.temple, no); }
     else say(h('b', {}, BWEI[k].name + '　'), '不是這支籤，請重新抽一次。');
-  }) } }, '🎋 求籤'));
-  if (s.extras?.includes('thread')) extra.push(h('button', { class: 'btn', on: { click: () => lock(async () => {
+  })) } }, '🎋 求籤'));
+  if (s.extras?.includes('thread')) extra.push(h('button', { class: 'btn', on: { click: () => needSkill(g, 'bwei', () => lock(async () => {
     if (g.profile.thread) return g.ui.toast('你已經求得紅線了，記得隨身攜帶 🧵');
     const k = await toss();
     if (k === 'sheng') { g.profile.thread = true; g.addMerit(10, false); g.sound.chime(); g.ui.toast('🧵 得到聖筊！月老賜你一條紅線（已收進朝聖護照）'); }
-  }) } }, '🧵 求紅線'));
+  })) } }, '🧵 求紅線'));
   el.className = 'worship';
   el.replaceChildren(
     h('div', { class: 'w-top' }, h('div', { class: 'p-nav' },

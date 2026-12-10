@@ -18,6 +18,7 @@ import * as act from '../activities.js';
 import { applyEnv, prop } from '../models.js';
 import * as perform from '../perform.js';
 import { openPractice } from '../practice.js';
+import { hasSkill, needSkill } from '../skills.js';
 import * as world from '../world.js';
 import { MOODS, MOOD_ORDER, defaultMood, createSkyDome, createMotes, createSunbeam, createIncenseSmoke, spawnBlessingAura, spawnPrayerOrb, spawnFootstepPuff } from '../atmosphere.js';
 import { deityBlessing } from '../blessings.js';
@@ -475,6 +476,7 @@ export class TempleScene {
   resetView(o = (this.mode === 'worship' || this.mode === 'practice') ? this.orbB : this.orbA) { o.yaw = o.pitch = 0; o.zoom = 1; this.orbT = 0.5; }
   // 參拜：鏡頭移到信眾身後，看得到自己的合十、鞠躬、跪拜與擲筊
   startWorship(s) {
+    if (!hasSkill(this.game, 'pray')) return needSkill(this.game, 'pray', () => this.startWorship(s));   // 第一次拜拜前先上一堂課
     const g = this.game, m = this.me, say = (n) => g.net.send({ t: 'act', n });
     this.resetView(this.orbB);
     this.mode = 'worship'; this.wst = s; this.pos.x = s.x; this.pos.z = s.z; this.rot = s.face ?? Math.PI; this.praying = true;
@@ -545,6 +547,7 @@ export class TempleScene {
   // 走到實體 3D 籤筒前直接求籤（搖籤＋擲筊請示＋展開宣紙靈籤卷軸）
   drawLotAtTube(s) {
     const g = this.game;
+    if (!hasSkill(g, 'lot')) return needSkill(g, 'lot', () => this.drawLotAtTube(s));   // 求籤要先會擲筊，兩堂課會依序出現
     this.busy(s, async () => {
       g.ui.toast('🎋 雙手捧起籤筒，心中默念想請示的事……');
       const no = await perform.shakeLot(this);
@@ -563,6 +566,7 @@ export class TempleScene {
   }
   tossBweiAtTube(s) {
     const g = this.game;
+    if (!hasSkill(g, 'bwei')) return needSkill(g, 'bwei', () => this.tossBweiAtTube(s));
     this.busy(s, async () => {
       g.ui.toast('🌙 雙手合十，擲筊請示神明……');
       const k = await perform.throwBwei(this);

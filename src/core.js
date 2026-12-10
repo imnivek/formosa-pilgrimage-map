@@ -57,8 +57,46 @@ export class Input {
         if (e.type === 'pointerup' && moved < 8 && pts.size === 0) { const now = performance.now(); if (now - lastTap < 320) { this.view.reset = true; lastTap = 0; } else lastTap = now; }
       };
       cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
-      cv.addEventListener('wheel', (e) => { this.view.zoom += Math.sign(e.deltaY) * 0.12; }, { passive: true });
     }
+    this.guardPageZoom(cv);
+  }
+  // 遊戲鏡頭遠近：正值＝拉遠、負值＝拉近（對數刻度）。地圖場景用 zoomHook 接手，回傳 true 表示已處理
+  zoomBy(d) { if (!d) return; if (this.zoomHook?.(d)) return; this.view.zoom += d; }
+  // 不讓瀏覽器把整頁（含左上、右上的按鈕）一起放大縮小：
+  // 觸控板雙指捏合（瀏覽器送出 Ctrl＋滾輪）、Ctrl／⌘＋滾輪、Safari 的捏合手勢、Ctrl／⌘＋「＋」「－」
+  // 一律改成縮放遊戲鏡頭，介面維持原尺寸。⌘／Ctrl＋0 不攔，萬一頁面已經被放大，還能用它恢復 100%。
+  guardPageZoom(cv) {
+    const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+    // 會自己捲動的面板：一般滾輪留給它們捲動
+    const SCROLLER = '#modal, #worship, #card, #emotes, #creator, #title, #intro, #trip';
+    const overGame = (t) => t === cv || !(t instanceof Element) || !t.closest(SCROLLER);
+    const blocked = () => document.getElementById('modal')?.classList.contains('hidden') === false || !!document.querySelector('body.intro-on');
+    addEventListener('wheel', (e) => {
+      const px = e.deltaY * (e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? 400 : 1);
+      if (e.ctrlKey || e.metaKey) {                     // 捏合／Ctrl＋滾輪：無論游標在哪都不准整頁縮放
+        e.preventDefault();
+        if (!blocked()) this.zoomBy(clamp(px * 0.01, -0.5, 0.5));
+        return;
+      }
+      if (!overGame(e.target)) return;                  // 在彈窗、面板上：照常捲動
+      e.preventDefault();
+      if (!blocked()) this.zoomBy(clamp(px * 0.0012, -0.25, 0.25));   // 滑鼠一格約 0.12，觸控板雙指滑動會比較細緻
+    }, { passive: false, capture: true });
+    // Safari（Mac 觸控板、iPhone／iPad）的捏合手勢：擋掉整頁縮放。
+    // 手機的捏合已經由畫布上的雙指觸控處理，只有沒有觸控螢幕的 Mac 才在這裡換算成鏡頭遠近。
+    let gs = 1;
+    const desktop = !(navigator.maxTouchPoints > 0);
+    document.addEventListener('gesturestart', (e) => { e.preventDefault(); gs = e.scale || 1; }, { passive: false });
+    document.addEventListener('gesturechange', (e) => { e.preventDefault(); const sc = e.scale || 1; if (desktop && !blocked() && gs > 0 && sc > 0) this.zoomBy(Math.log(gs / sc)); gs = sc; }, { passive: false });
+    document.addEventListener('gestureend', (e) => e.preventDefault(), { passive: false });
+    // 鍵盤：Ctrl／⌘＋「＋」「－」改成鏡頭遠近
+    addEventListener('keydown', (e) => {
+      if (!(e.ctrlKey || e.metaKey) || e.altKey) return;
+      const k = e.key, inn = k === '+' || k === '=' || e.code === 'NumpadAdd', out = k === '-' || k === '_' || e.code === 'NumpadSubtract';
+      if (!inn && !out) return;
+      e.preventDefault();
+      if (!blocked()) this.zoomBy(inn ? -0.18 : 0.18);
+    }, { capture: true });
   }
   // 取走這一幀累積的鏡頭手勢（Z／C 鍵旋轉、X 鍵回正）
   takeView(dt = 0) {
