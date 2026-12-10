@@ -16,6 +16,7 @@ import { playIntro } from './intro.js';
 import { SoundscapeEngine, openSoundscape } from './soundscape.js';
 import { initLang, setLang, openLangPicker } from './i18n.js';
 import { openTempleGuide } from './temples_o2o.js';
+import { openDeityChat } from './deity_chat.js';
 
 const canvas = document.getElementById('game');
 const mobile = matchMedia('(pointer: coarse)').matches || Math.min(innerWidth, innerHeight) < 560;
@@ -108,6 +109,7 @@ game.soundscape = new SoundscapeEngine(game);
 game.openSoundscape = () => openSoundscape(game);
 game.openLangPicker = () => openLangPicker(game);
 game.openTempleGuide = (tp, tab) => openTempleGuide(game, tp, tab);
+game.openDeityChat = (kind) => openDeityChat(game, kind);
 game.input = new Input(document.getElementById('joy'));
 game.labels = new Labels(document.getElementById('labels'));
 game.net = new Net(game.profile);

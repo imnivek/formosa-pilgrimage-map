@@ -7,6 +7,7 @@ import { DEITIES, NEEDS, FESTIVALS, RITES } from './deities.js';
 import { makeDeity, variant, manifest, applyEnv } from './models.js';
 import { t } from './i18n.js';
 import { SKILLS, skillCount, openSkillBook } from './skills.js';
+import { openDeityChat, hasDeityPersona } from './deity_chat.js';
 
 const ST = (g) => { const p = g.profile; p.met ||= {}; p.follow ||= { d: [], t: [] }; p.rites ||= {}; p.quest ||= { i: 0, c: {}, done: {} }; p.quest.c ||= {}; p.quest.done ||= {}; return p; };
 export const deityOf = (k) => DEITIES.find((d) => d.kind === k);
@@ -209,7 +210,7 @@ export function openDeity(g, kind) {
       days.length || d.dayNote ? h('h4', {}, '聖誕與紀念日') : null, days.length ? h('div', { class: 'list' }, days) : null,
       d.dayNote ? h('p', { class: 'note' }, '※ ' + d.dayNote) : null,
       h('p', { class: 'note' }, '※ 日期採常見說法，各宮廟可能不同，請以廟方公告為準。')),
-    actions: [{ label: '', keep: true, fn: () => false }, { label: '關閉', primary: true }] });
+    actions: [{ label: '', keep: true, fn: () => false }, ...(hasDeityPersona(kind) ? [{ label: '💬 與祂直球對談', fn: () => { setTimeout(() => openDeityChat(g, kind), 30); } }] : []), { label: '關閉', primary: true }] });
   m.sheet.querySelector('.actions .btn').replaceWith(fol);
   g.quest.on('dex');
 }
@@ -344,6 +345,7 @@ export function openHub(g) {
   const tile = (icon, label, sub, fn, cls = '') => h('button', { class: 'tile ' + cls, on: { click: () => { g.sound.tick(); m.close(); setTimeout(fn, 30); } } }, ic(icon), h('b', {}, label), h('small', {}, sub));
   const emojiTile = (emo, label, sub, fn, cls = '') => h('button', { class: 'tile ' + cls, on: { click: () => { g.sound.tick(); m.close(); setTimeout(fn, 30); } } }, h('span', { class: 'tile-emo' }, emo), h('b', {}, label), h('small', {}, sub));
   const m = g.ui.modal({ title: t('hub_title'), wide: true, body: h('div', { class: 'tiles' },
+    emojiTile('🪷', '與神對談', '觀音・關公・月老', () => openDeityChat(g), 'hot'),
     g.scene === g.map ? null : tile('map', t('hub_map'), t('hub_map_sub'), () => g.toMap(), 'hot'),
     tile('lamp', t('hub_list'), t('hub_list_sub'), () => g.openTempleList(), 'hot'),
     home ? null : tile('temple', t('hub_home'), t('hub_home_sub'), () => g.toHome()),
