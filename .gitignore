@@ -10,3 +10,8 @@ __pycache__/
 # Tripo 圖轉 3D 的未壓縮原檔（約 330 MB，只留本機；遊戲用的壓縮版在 public/models/）
 art/i23d/glb/
 art/i23d/tripo_h35_guangong.glb
+
+# Cloudflare Worker 本機測試用的變數與暫存
+worker/.dev.vars
+worker/.wrangler/
+worker/.env

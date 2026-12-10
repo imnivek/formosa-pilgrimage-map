@@ -85,11 +85,13 @@ public/
     temples/longshan.js   艋舺龍山寺
     temples/generic.js    臨時行宮（集氣啟動後、廟方進駐前）
     ui.js  activities.js  介面、參拜面板、點燈、護照
+    deity_chat.js  deity_personas.js  與神對談：對談畫面、三位神明的人格設定與內建備援回應
     skills.js             朝聖技能：第一次做某件事前先上一堂課（示範動畫、步驟、為什麼、小測驗），學會才能做；技能簿
     i18n.js               四語翻譯層：畫面文字上畫面時自動查字典換語言，切換語言整個畫面即時跟著換
     i18n/en.js ja.js ko.js  三份字典（鍵＝程式裡的中文原文，值＝譯文）
   audio/                  情境音樂四首與環境音兩段（mp3）
   models/                 神像、信眾、道具的 GLB（由 tools/blender 產生）與 manifest.json
+worker/                   「與神對談」中繼站（Cloudflare Worker）：金鑰存在 Cloudflare，玩家免貼 API Key；部署與安全設計見 worker/README.md
 tools/blender/            神民產生器：specs.py（規格表）、parts.py（部件）、shenmin.py（核心）、props.py（道具）、build.py（進入點）
 art/                      concept（Codex 概念圖）、prompts（出圖指令）、preview（模型預覽圖）
 docs/                     龍山寺平面查核.md、神民畫風規則.md

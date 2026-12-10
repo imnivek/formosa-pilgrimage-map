@@ -1,0 +1,22 @@
+# 「與神對談」中繼站。部署步驟見 worker/README.md
+name = "formosa-deity-chat"
+main = "src/index.js"
+compatibility_date = "2026-11-01"
+workers_dev = true
+
+[vars]
+# 允許呼叫的網站來源（逗號分隔）。正式網域換了要記得加。
+ALLOWED_ORIGINS = "https://imnivek.github.io,http://localhost:5173,http://localhost:5174,http://127.0.0.1:5173"
+# 用哪個 Gemini 模型。換模型只改這一行再部署一次。
+GEMINI_MODEL = "gemini-2.5-flash"
+
+# 每個 IP 每分鐘最多 8 則（近似值，各機房分開計）
+[[ratelimits]]
+name = "RATE_LIMITER"
+namespace_id = "6701"
+
+  [ratelimits.simple]
+  limit = 8
+  period = 60
+
+# 金鑰不寫在這裡。用：npx wrangler secret put GEMINI_API_KEY
